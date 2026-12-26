@@ -134,8 +134,7 @@ public sealed partial class Store : IDisposable
     public long Save(Subnet s)
     {
         if (s.Router is long g && !s.Net.Contains(g) ||
-            s.Vlan != "" && (!int.TryParse(s.Vlan, out var v) || v is < 1 or > 4094) ||
-            Scalar("SELECT count(*) FROM entries WHERE subnet=@p0 AND ip NOT BETWEEN @p1 AND @p2", s.Id, s.Net.First, s.Net.Last) > 0)
+            !ValidVlan(s.Vlan) || ExcludedAddresses(s.Id, s.Net) > 0)
             throw new FormatException();
         try
         {

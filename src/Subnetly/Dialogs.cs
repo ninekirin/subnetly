@@ -37,12 +37,18 @@ public partial class MainWindow
         await d.ShowDialog(owner);
     }
 
-    void Form(string key, StackPanel body, Action apply, string submit = "Save")
+    void Form(string key, StackPanel body, Action apply, string submit = "Save", Func<bool>? validate = null)
     {
         var d = Dialog(key, body);
         var save = Btn(submit, () =>
         {
-            try { apply(); d.Close(); Build(); }
+            try
+            {
+                if (validate?.Invoke() == false) return;
+                apply();
+                d.Close();
+                Build();
+            }
             catch (Exception ex) { Error(d, ex); }
         }, true);
         save.IsDefault = true;
@@ -77,27 +83,78 @@ public partial class MainWindow
         var choices = new ComboBox
         {
             ItemsSource = groups.Select(g => g == "" ? T("Ungrouped") : g).Append(T("NewGroup")).ToArray(),
-            SelectedIndex = groups.IndexOf(folder ?? s?.Folder ?? vm.Current?.Folder ?? ""),
+            SelectedIndex = Math.Max(0, groups.IndexOf(folder ?? s?.Folder ?? vm.Current?.Folder ?? "")),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var group = new TextBox { IsVisible = false, Watermark = T("NewGroup") };
-        choices.SelectionChanged += (_, _) => group.IsVisible = choices.SelectedIndex == groups.Count;
         body.Children.Add(Label(T("Group")));
         body.Children.Add(choices);
-        body.Children.Add(group);
+        var errors = new Dictionary<string, (TextBox Input, TextBlock Error)>();
+        TextBox Input(StackPanel panel, string key, string initial, bool required = false)
+        {
+            var caption = T(key == "Group" ? "NewGroupName" : key);
+            var input = new TextBox { Text = initial };
+            var error = new TextBlock
+            {
+                IsVisible = false,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                FontSize = 13,
+                Foreground = Avalonia.Media.Brush.Parse(ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark ? "#FF9696" : "#BA2727")
+            };
+            panel.Children.Add(Label(required ? string.Format(T("RequiredLabel"), caption) : caption));
+            panel.Children.Add(input);
+            panel.Children.Add(error);
+            errors.Add(key, (input, error));
+            return input;
+        }
+
+        var newGroup = Stack();
+        newGroup.IsVisible = false;
+        body.Children.Add(newGroup);
+        var group = Input(newGroup, "Group", "", true);
         var name = Field(body, "Name", s?.Name ?? "");
-        var cidr = Field(body, "Cidr", s?.Net.ToString() ?? "");
-        var gateway = Field(body, "Gateway", s?.Gateway ?? "");
-        var vlan = Field(body, "Vlan", s?.Vlan ?? "");
+        var cidr = Input(body, "Cidr", s?.Net.ToString() ?? "", true);
+        cidr.Watermark = T("CidrSample");
+        var gateway = Input(body, "Gateway", s?.Gateway ?? "");
+        var vlan = Input(body, "Vlan", s?.Vlan ?? "");
         var notes = Field(body, "Notes", s?.Notes ?? "");
+        string Folder() => newGroup.IsVisible ? Value(group) : groups[choices.SelectedIndex];
+        bool submitted = false;
+        bool Validate(bool focus)
+        {
+            submitted = true;
+            var issues = vm.Data.CheckSubnet(s?.Id ?? 0, newGroup.IsVisible, Folder(), Value(cidr), Value(gateway), Value(vlan));
+            TextBox? first = null;
+            foreach (var (key, (input, error)) in errors)
+            {
+                var issue = issues.GetValueOrDefault(key);
+                error.Text = issue?.Message;
+                error.IsVisible = issue != null;
+                if (issue != null) first ??= input;
+            }
+            if (focus) first?.Focus();
+            return first == null;
+        }
+        void Recheck()
+        {
+            if (!submitted || choices.SelectedIndex < 0) return;
+            try { Validate(false); }
+            catch (Microsoft.Data.Sqlite.SqliteException) { /* Retry on save through the form error handler. */ }
+        }
+        choices.SelectionChanged += (_, _) =>
+        {
+            newGroup.IsVisible = choices.SelectedIndex == groups.Count;
+            Recheck();
+        };
+        foreach (var pair in errors.Values)
+            pair.Input.TextChanging += (_, _) => Recheck();
+
         Form(s == null ? "Add" : "Edit", body, () =>
         {
-            var selected = choices.SelectedIndex == groups.Count ? Value(group) : groups[choices.SelectedIndex];
-            if (choices.SelectedIndex == groups.Count && selected == "") throw new FormatException();
+            var selected = Folder();
             var item = new Subnet(s?.Id ?? 0, selected, Value(name), new(Value(cidr)), Value(gateway), Value(vlan), Value(notes));
             vm.Data.Change(() => vm.Select(item with { Id = vm.Data.Save(item) }));
             filterText = "";
-        });
+        }, validate: () => Validate(true));
     }
 
     void DeleteSubnet(Subnet s) => Form("Delete", Stack(Label(s.Net.ToString(), 18, true), Label(T("Confirm"))),

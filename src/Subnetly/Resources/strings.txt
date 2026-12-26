@@ -188,3 +188,17 @@ UpdateConnection|Connection|连接方式|連線方式|連線方式
 InstallUpdate|Update and restart|更新并重启|更新並重新啟動|更新並重新啟動
 InstallHint|Save your edits first. Subnetly will verify the download, replace this app and restart.|请先保存编辑内容。下载并校验通过后，将在原位置替换应用并自动重启。|請先儲存編輯內容。下載並驗證後，會在原位置取代應用程式並自動重新啟動。|請先儲存編輯內容。下載並驗證後，會在原位置取代應用程式並自動重新啟動。
 InstallFailed|Update failed. Check your connection and write access to the app folder, or download from GitHub Releases.|更新失败。请检查网络和应用目录的写入权限，或从 GitHub 发布页下载。|更新失敗。請檢查網絡和應用程式目錄的寫入權限，或從 GitHub 發佈頁下載。|更新失敗。請檢查網路和應用程式目錄的寫入權限，或從 GitHub 發布頁下載。
+RequiredLabel|{0} (required)|{0}（必填）|{0}（必填）|{0}（必填）
+NewGroupName|New group name|新分组名称|新群組名稱|新群組名稱
+GroupMissing|Enter a name for the new group.|新分组名称未填写。|尚未填寫新群組名稱。|尚未填寫新群組名稱。
+CidrMissing|Enter an IPv4 address and prefix, e.g. 192.168.1.0/24.|IPv4 / CIDR 未填写，例如 192.168.1.0/24。|尚未填寫 IPv4 / CIDR，例如 192.168.1.0/24。|尚未填寫 IPv4 / CIDR，例如 192.168.1.0/24。
+IpMissing|Enter the IPv4 address before the slash.|斜杠前的 IP 地址未填写。|斜線前的 IP 位址未填寫。|斜線前的 IP 位址未填寫。
+IpInvalid|Invalid IPv4 address. Use four numbers from 0 to 255 without leading zeros.|IP 地址格式无效。请填写四段 0–255 的数字，段首不要补零。|IP 位址格式無效。請填寫四段 0–255 的數字，段首不要補零。|IP 位址格式無效。請填寫四段 0–255 的數字，段首不要補零。
+PrefixMissing|Add the CIDR prefix after the address, e.g. /24.|CIDR 前缀未填写，请在 IP 地址后添加前缀，例如 /24。|尚未填寫 CIDR 前綴，請在 IP 位址後加上前綴，例如 /24。|尚未填寫 CIDR 前綴，請在 IP 位址後加上前綴，例如 /24。
+PrefixInvalid|Invalid CIDR prefix. Use an integer from 0 to 32 after a single slash.|CIDR 前缀无效。请在一个斜杠后填写 0–32 的整数。|CIDR 前綴無效。請在一個斜線後填寫 0–32 的整數。|CIDR 前綴無效。請在一個斜線後填寫 0–32 的整數。
+GatewayInvalid|Invalid gateway address. Enter an IPv4 address without a prefix, e.g. 192.168.1.1.|网关 IP 地址格式无效。请输入不带前缀的 IPv4 地址，例如 192.168.1.1。|閘道 IP 位址格式無效。請輸入不含前綴的 IPv4 位址，例如 192.168.1.1。|閘道 IP 位址格式無效。請輸入不含前綴的 IPv4 位址，例如 192.168.1.1。
+GatewayOutside|Gateway outside the usable range of {0}–{1}.|网关超出可用地址范围，请填写 {0} 至 {1} 之间的地址。|閘道超出可用位址範圍，請填寫 {0} 至 {1} 之間的位址。|閘道超出可用位址範圍，請填寫 {0} 至 {1} 之間的位址。
+VlanInvalid|VLAN ID must be an integer from 1 to 4094.|VLAN ID 必须是 1–4094 的整数。|VLAN ID 必須是 1–4094 的整數。|VLAN ID 必須是 1–4094 的整數。
+SubnetDuplicate|This group already contains {0}. Choose another group or subnet.|当前分组已有子网 {0}，请更换分组或网段。|目前群組已有子網 {0}，請更換群組或網段。|目前群組已有子網路 {0}，請更換群組或網段。
+SubnetExcludes|The new range excludes {0} saved addresses. Release or move them first.|新网段的可用范围未覆盖 {0} 条已保存的地址，请先释放或迁移这些地址。|新網段的可用範圍未涵蓋 {0} 筆已儲存的位址，請先釋放或移轉這些位址。|新網段的可用範圍未涵蓋 {0} 筆已儲存的位址，請先釋放或移轉這些位址。
+CidrSample|e.g. 192.168.1.0/24|例如 192.168.1.0/24|例如 192.168.1.0/24|例如 192.168.1.0/24
