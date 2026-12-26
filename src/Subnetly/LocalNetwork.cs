@@ -131,6 +131,24 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         return links.Length == 1 ? links[0] : null;
     }
 
+    internal static Dictionary<long, string> MatchArp(string text, LocalNetwork[] networks,
+        LocalNetwork selected, IEnumerable<long> missing)
+    {
+        var matches = new Dictionary<long, string>();
+        foreach (var group in missing.GroupBy(ip => InterfaceFor(networks, selected, ip)))
+        {
+            if (group.Key is not { } link) continue;
+            var ips = group.ToHashSet();
+            var candidates = Neighbors(text, link.Net, link.Adapter.Name).Where(r => ips.Contains(r.Address));
+            foreach (var rows in candidates.GroupBy(r => r.Address))
+            {
+                var mac = rows.First().Mac;
+                if (rows.All(r => r.Mac == mac)) matches[rows.Key] = mac;
+            }
+        }
+        return matches;
+    }
+
     internal static async Task<Dictionary<long, string>> BatchMacs(LocalNetwork[] networks, LocalNetwork selected,
         IEnumerable<long> replies, CancellationToken token, Action unavailable,
         Func<LocalNetwork, CancellationToken, Task<string>>? read = null)

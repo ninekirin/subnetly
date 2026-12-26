@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 
@@ -58,6 +59,70 @@ public class DiscoveryTests
                 ? "? (10.0.0.1) at 0:1:2:3:4:5 on en0" : hidden));
         Assert.Equal("00:01:02:03:04:05", Assert.Single(rows).Value);
         Assert.Equal(1, failures);
+    }
+
+    [Fact]
+    public void ManualArpMatchesOnlyMissingDirectAddressesOnTheRightLink()
+    {
+        var link = new LocalNetwork(new Adapter(), IPAddress.Parse("10.0.0.5"), new("10.0.0.0/24"), "", "");
+        var rows = LocalNetwork.MatchArp("""
+            router (10.0.0.1) at 0:1:ab:2:3:4 on utun3 ifscope [ethernet]
+            ? (10.0.0.1) at 0:1:ab:2:3:5 on en1
+            ? (10.0.0.2) at 0:1:ab:2:3:6 on utun3
+            ? (10.0.0.3) at 0:1:ab:2:3:7 on utun3
+            ? (10.0.0.3) at 0:1:ab:2:3:8 on utun3
+            ? (10.0.0.4) at (incomplete) on utun3
+            ? (10.0.0.5) at 2:0:0:0:0:0 on utun3
+            ? (192.168.100.1) at 0:1:ab:2:3:9 on utun3
+            """, [link], link, [link.Net.First, link.Net.First + 2, link.Net.First + 3, link.Net.First + 4, Network.Parse("192.168.100.1")]);
+        var result = Assert.Single(rows);
+        Assert.Equal(link.Net.First, result.Key);
+        Assert.Equal("00:01:AB:02:03:04", result.Value);
+    }
+
+    [AvaloniaFact]
+    public async Task PastedArpUpdatesDiscoveryRowsAndSavesOnlyOnRequest()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "arp.subnetly"), true);
+            var window = new MainWindow(new Workspace(db));
+            window.Show();
+            try
+            {
+                window.ShowDiscovery([new(new Adapter(), IPAddress.Parse("10.0.0.5"), new("10.0.0.0/29"), "10.0.0.1", "")],
+                    _ => Task.FromResult(""), (net, _, progress) =>
+                    {
+                        progress.Report(new(6, 6, 2));
+                        return Task.FromResult((new List<Device> {
+                            new(new(net.First, State.Assigned, "router"), "Active"),
+                            new(new(net.Last, State.Assigned, Mac: "02:00:00:00:00:06"), "Active") }, true));
+                    });
+                var dialog = window.OwnedWindows.Single();
+                var controls = dialog.GetLogicalDescendants();
+                Button Find(string key) => controls.OfType<Button>().Single(b => Equals(b.Content, Texts.T(key)));
+                void Click(string key) => Find(key).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Click("Browse");
+                Assert.True(Find("PasteArp").IsEffectivelyVisible);
+                Click("CopyArpCommand");
+                Assert.Equal("/usr/sbin/arp -an | /usr/bin/pbcopy", await dialog.Clipboard!.TryGetTextAsync());
+                Click("PasteArp");
+                Assert.Contains(controls.OfType<TextBlock>(), b => b.Text == Texts.T("NoArpMatches"));
+                await dialog.Clipboard!.SetTextAsync("? (10.0.0.1) at 0:1:ab:2:3:4 on utun3\n? (10.0.0.6) at 0:1:ab:2:3:5 on utun3");
+                Click("PasteArp");
+                Assert.False(Find("PasteArp").IsVisible);
+                Assert.Contains(controls.OfType<TextBlock>(), b => b.Text == "00:01:AB:02:03:04");
+                Assert.Empty(db.Subnets());
+                Click("AddSelected");
+                var entries = db.Entries(Assert.Single(db.Subnets())).OrderBy(e => e.Address).ToArray();
+                Assert.Equal("router", entries[0].Host);
+                Assert.Equal(["00:01:AB:02:03:04", "02:00:00:00:00:06"], entries.Select(e => e.Mac));
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
     }
 
     [Fact]

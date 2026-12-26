@@ -259,3 +259,9 @@ NatIndependent|EndpointIndependent|EndpointIndependent|EndpointIndependent|Endpo
 NatAddress|AddressDependent|AddressDependent|AddressDependent|AddressDependent
 NatAddressPort|AddressAndPortDependent|AddressAndPortDependent|AddressAndPortDependent|AddressAndPortDependent
 ArpUnavailable|Could not read the ARP cache|无法读取 ARP 缓存|無法讀取 ARP 快取|無法讀取 ARP 快取
+ArpMissing|Some MAC addresses are missing. Copy the command and run it in Terminal.|部分 MAC 地址为空。请复制命令并在终端运行。|部分 MAC 位址空白。請複製指令並在終端機執行。|部分 MAC 位址空白。請複製指令並在終端機執行。
+CopyArpCommand|Copy ARP command|复制 ARP 命令|複製 ARP 指令|複製 ARP 指令
+RunArp|Run the copied command in Terminal, then click Paste ARP Table.|请在终端粘贴并运行命令，再点「粘贴 ARP 表」。|請在終端機貼上並執行指令，再按「貼上 ARP 表」。|請在終端機貼上並執行指令，再按「貼上 ARP 表」。
+PasteArp|Paste ARP Table|粘贴 ARP 表|貼上 ARP 表|貼上 ARP 表
+NoArpMatches|No matching MAC addresses in the clipboard.|剪贴板中没有匹配的 MAC 地址。|剪貼簿中沒有相符的 MAC 位址。|剪貼簿中沒有相符的 MAC 位址。
+ArpFilled|Filled in {0} MAC addresses.|已补齐 {0} 个 MAC 地址。|已補上 {0} 個 MAC 位址。|已補上 {0} 個 MAC 位址。

@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using static Subnetly.Texts;
@@ -103,12 +104,61 @@ public partial class MainWindow
         var progress = new ProgressBar { Minimum = 0, Maximum = 1, Height = 5 };
         var feedback = Stack(status, progress);
         feedback.IsVisible = false;
-        void SelectRange()
+        const string arpCommand = "/usr/sbin/arp -an | /usr/bin/pbcopy";
+        var missing = new Dictionary<long, Action<string>>();
+        var arpHint = new TextBlock { FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var copy = Btn("CopyArpCommand", () => { });
+        ToolTip.SetTip(copy, arpCommand);
+        var paste = Btn("PasteArp", () => { });
+        var arpPanel = Stack(arpHint, Flow(copy, paste));
+        arpPanel.IsVisible = false;
+        int generation = 0;
+        void ResetResults()
         {
-            if (routes.SelectedIndex < 0 || adapters.SelectedIndex < 0) return;
+            generation++;
+            arpPanel.IsVisible = false;
+            missing.Clear();
             selected.Clear();
             devices.Children.Clear();
             save.IsEnabled = false;
+        }
+        void TrackMissing(long ip, Action<string> fill)
+        {
+            if (OperatingSystem.IsMacOS() && LocalNetwork.InterfaceFor(networks, networks[adapters.SelectedIndex], ip) != null)
+                missing[ip] = fill;
+        }
+        async Task TransferArp(bool copying)
+        {
+            int scan = generation;
+            if (current != null || missing.Count == 0) return;
+            try
+            {
+                var clipboard = dialog.Clipboard ?? throw new InvalidOperationException();
+                if (copying)
+                {
+                    await clipboard.SetTextAsync(arpCommand);
+                    if (scan == generation && !stop.IsCancellationRequested) arpHint.Text = T("RunArp");
+                    return;
+                }
+                var text = await clipboard.TryGetTextAsync();
+                if (scan != generation || stop.IsCancellationRequested) return;
+                var found = LocalNetwork.MatchArp(text ?? "", networks, networks[adapters.SelectedIndex], missing.Keys);
+                foreach (var (ip, mac) in found)
+                    if (missing.Remove(ip, out var fill)) fill(mac);
+                arpHint.Text = found.Count == 0 ? T("NoArpMatches") : string.Format(T("ArpFilled"), found.Count);
+                copy.IsVisible = paste.IsVisible = missing.Count > 0;
+            }
+            catch (Exception ex)
+            {
+                if (scan == generation && !stop.IsCancellationRequested) Error(dialog, ex);
+            }
+        }
+        copy.Click += async (_, _) => await TransferArp(true);
+        paste.Click += async (_, _) => await TransferArp(false);
+        void SelectRange()
+        {
+            if (routes.SelectedIndex < 0 || adapters.SelectedIndex < 0) return;
+            ResetResults();
             target.ItemsSource = null;
             var n = networks[adapters.SelectedIndex];
             remote = routes.SelectedIndex != 0;
@@ -169,6 +219,7 @@ public partial class MainWindow
         }
         void CacheUnavailable()
         {
+            if (OperatingSystem.IsMacOS()) return;
             if (!devices.Children.OfType<TextBlock>().Any(t => t.Text == T("ArpUnavailable")))
                 devices.Children.Add(Label(T("ArpUnavailable")));
         }
@@ -194,7 +245,11 @@ public partial class MainWindow
             var macs = await LocalNetwork.BatchMacs(networks, networks[adapters.SelectedIndex], macCells.Keys,
                 token, CacheUnavailable, readCache);
             token.ThrowIfCancellationRequested();
-            foreach (var (address, mac) in macs) macCells[address].Text = mac;
+            foreach (var (ip, cell) in macCells)
+            {
+                if (macs.TryGetValue(ip, out var mac)) cell.Text = mac;
+                else TrackMissing(ip, value => cell.Text = value);
+            }
             if (total == 0) status.Text = T("NoRegistered");
             progress.IsVisible = false;
         }
@@ -214,17 +269,29 @@ public partial class MainWindow
         {
             var e = device.Entry;
             var router = !remote && e.IP == networks[adapters.SelectedIndex].Gateway && device.Source != "Gateway" ? T("Gateway") : "";
+            var row = DeviceRow(false, e.IP, e.Mac, e.Host, $"{router}  {T(device.Source)}".Trim());
             var check = new CheckBox
             {
-                Content = DeviceRow(false, e.IP, e.Mac, e.Host, $"{router}  {T(device.Source)}".Trim()),
+                Content = row,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 IsChecked = device.Source is "Active" or "Bonjour" or "Local"
             };
-            var hint = string.Join("\n", new[] { e.Host, MacVendor.Lookup(e.Mac), device.Service }.Where(t => t != ""));
-            if (hint.Length > 0) ToolTip.SetTip(check, hint);
+            void UpdateHint(string mac)
+            {
+                var hint = string.Join("\n", new[] { e.Host, MacVendor.Lookup(mac), device.Service }.Where(t => t != ""));
+                if (hint.Length > 0) ToolTip.SetTip(check, hint);
+            }
+            UpdateHint(e.Mac);
             check.IsCheckedChanged += (_, _) => UpdateSave();
+            int index = selected.Count;
             selected.Add((check, device));
+            if (e.Mac == "") TrackMissing(e.Address, mac =>
+            {
+                selected[index] = (check, device with { Entry = e with { Mac = mac } });
+                ((TextBlock)row.Children[1]).Text = mac;
+                UpdateHint(mac);
+            });
             devices.Children.Add(check);
         }
         browse.Click += async (_, _) =>
@@ -234,9 +301,7 @@ public partial class MainWindow
             current = request;
             var token = request.Token;
             Enable(false);
-            save.IsEnabled = false;
-            devices.Children.Clear();
-            selected.Clear();
+            ResetResults();
             status.Text = T("Looking");
             progress.Value = 0;
             feedback.IsVisible = progress.IsVisible = progress.IsIndeterminate = true;
@@ -300,12 +365,18 @@ public partial class MainWindow
             {
                 current = null;
                 Enable(true);
+                if (missing.Count > 0 && !token.IsCancellationRequested && feedback.IsVisible)
+                {
+                    arpHint.Text = T("ArpMissing");
+                    arpPanel.IsVisible = copy.IsVisible = paste.IsVisible = true;
+                }
             }
         };
         adapters.SelectionChanged += (_, _) => { if (adapters.SelectedIndex >= 0) UpdateRoutes(); };
         UpdateRoutes();
         panel.Children.Add(Flow(browse, cancel, save, Btn("Close", dialog.Close)));
         panel.Children.Add(feedback);
+        panel.Children.Add(arpPanel);
         panel.Children.Add(new ScrollViewer { Content = devices, MaxHeight = 320 });
         _ = dialog.ShowDialog(this);
     }
