@@ -100,7 +100,6 @@ Looking|Discovering devices…|正在探测设备…|正在探索裝置…|正�
 NoNetwork|No connected IPv4 interface|没有已连接的 IPv4 网卡|沒有已連線的 IPv4 介面|沒有已連線的 IPv4 介面
 Target|Destination|保存到|儲存到|儲存到
 AddSelected|Save selected|保存所选|儲存所選|儲存所選
-NeighborHint|Cached devices may be offline. Select devices to save.|缓存设备可能已离线，请勾选要保存的设备。|快取裝置可能已離線，請勾選要儲存的裝置。|快取裝置可能已離線，請勾選要儲存的裝置。
 BonjourOff|Bonjour unavailable|Bonjour 不可用|Bonjour 無法使用|Bonjour 無法使用
 Bonjour|Bonjour|Bonjour|Bonjour|Bonjour
 SearchCommand|Find address|查找地址|尋找位址|尋找位址
@@ -131,8 +130,6 @@ DeleteGroupAsk|Delete all {0} subnets and their address records, including filte
 SheetTitle|Worksheet name source|工作表名称来源|工作表名稱來源|工作表名稱來源
 GlobalFind|Find across subnets|全局查找|全域搜尋|全域搜尋
 NoHits|No matching addresses|未找到匹配地址|找不到相符位址|找不到相符位址
-Routes|System routes or custom private CIDR (/24–/32)|系统路由或自定义私有网段（/24–/32）|系統路由或自訂私人網段（/24–/32）|系統路由或自訂私有網段（/24–/32）
-RouteHint|Blank for local discovery. Custom CIDR uses system routing and Ping.|留空探测本机网络，填写 CIDR 后按系统路由 Ping。|留空探索本機網絡，輸入 CIDR 後按系統路由 Ping。|留空探索本機網路，輸入 CIDR 後依系統路由 Ping。
 SubnetActions|Subnet actions|子网操作|子網操作|子網路操作
 AddressRange|Usable range|可用范围|可用範圍|可用範圍
 SubnetDetails|Show details|展开详情|展開詳情|展開詳細資料
@@ -206,3 +203,13 @@ CheckDevices|Check devices|检测在线状态|檢查在線狀態|檢查連線狀
 CheckHint|Ping assigned, reserved and DHCP addresses and the gateway across all pages.|使用 ICMP Ping 检查本子网所有页的已分配、预留、DHCP 地址及网关。|使用 ICMP Ping 檢查本子網所有頁的已分配、預留、DHCP 位址及閘道。|使用 ICMP Ping 檢查此子網路所有頁的已指派、保留、DHCP 位址及閘道。
 Online|ICMP reply received|在线，已收到 ICMP 回复|在線，已收到 ICMP 回應|已連線，收到 ICMP 回應
 NoReply|No ICMP reply|未收到 ICMP 回复|未收到 ICMP 回應|未收到 ICMP 回應
+Adapter|Network interface|网络接口|網絡介面|網路介面
+Routes|Network range|探测网段|探索網段|探索網段
+RouteHint|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24
+CustomHint|Separate private IPv4 networks with commas.|多个私有 IPv4 网段请用英文逗号分隔。|多個私人 IPv4 網段請以英文逗號分隔。|多個私有 IPv4 網段請以半形逗號分隔。
+InvalidRoutes|Enter valid private IPv4 CIDRs separated by commas.|网段格式无效。请填写私有 IPv4 CIDR，多个网段用英文逗号分隔。|網段格式無效。請輸入私人 IPv4 CIDR，多個網段以英文逗號分隔。|網段格式無效。請輸入私有 IPv4 CIDR，多個網段以半形逗號分隔。
+Ping|ICMP Ping|ICMP Ping|ICMP Ping|ICMP Ping
+PingScope|ICMP Ping checks registered devices and gateways in this range.|ICMP Ping 检查网段内已登记的设备和网关。|ICMP Ping 檢查網段內已登記的裝置和閘道。|ICMP Ping 檢查網段內已登記的裝置和閘道。
+MultipleScope|For multiple ranges or routes larger than /24, ICMP Ping checks registered devices and gateways only.|多个网段或大于 /24 的路由仅检查已登记设备和网关的 ICMP 响应。|多個網段或大於 /24 的路由只檢查已登記裝置和閘道的 ICMP 回應。|多個網段或大於 /24 的路由只檢查已登記裝置和閘道的 ICMP 回應。
+NoRegistered|No registered devices or gateways in the selected ranges.|所选网段内没有已登记的设备或网关。|所選網段內沒有已登記的裝置或閘道。|所選網段內沒有已登記的裝置或閘道。
+PingResult|{0} of {1} addresses replied|已检测 {1} 个地址，{0} 个有响应|已檢查 {1} 個位址，{0} 個有回應|已檢查 {1} 個位址，{0} 個有回應

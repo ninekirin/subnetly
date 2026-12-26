@@ -174,3 +174,40 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         return result;
     }
 }
+
+public sealed partial class Store
+{
+    // Read saved devices and gateways only. Close each reader before waiting for the network.
+    internal async IAsyncEnumerable<(Entry Item, bool Responded)[]> CheckRegistered(IEnumerable<Subnet> subnets,
+        Network[] ranges, Func<IPAddress, CancellationToken, Task<bool>> echo,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, string gateway = "")
+    {
+        IEnumerable<Entry> Registered()
+        {
+            if (gateway.Length > 0 && Network.Parse(gateway) is var router && ranges.Any(n => n.Contains(router)))
+                yield return new Entry(router);
+            foreach (var subnet in subnets)
+            {
+                if (!ranges.Any(n => n.Start <= subnet.Net.End && n.End >= subnet.Net.Start)) continue;
+                for (long offset = 0; ; offset += 256)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var page = Occupied(subnet, offset, 256).ToArray();
+                    foreach (var entry in page)
+                        if (ranges.Any(n => n.Contains(entry.Address))) yield return entry;
+                    if (page.Length < 256) break;
+                }
+            }
+        }
+        foreach (var batch in Registered().DistinctBy(e => e.Address).Chunk(8))
+        {
+            var results = await Task.WhenAll(batch.Select(async e =>
+            {
+                try { return (e, await echo(IPAddress.Parse(e.IP), token)); }
+                catch (Exception) when (!token.IsCancellationRequested) { return (e, false); }
+            }));
+            token.ThrowIfCancellationRequested();
+            yield return results;
+        }
+    }
+}

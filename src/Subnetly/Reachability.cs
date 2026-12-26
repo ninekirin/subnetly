@@ -56,7 +56,7 @@ public partial class MainWindow
 
     static Control WithIndicator(Control text, Signal? source = null)
     {
-        var panel = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        var panel = new DockPanel { HorizontalAlignment = source == null ? HorizontalAlignment.Stretch : HorizontalAlignment.Center };
         var lamp = new Border
         {
             Width = 7,
@@ -65,7 +65,6 @@ public partial class MainWindow
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 4, 0)
         };
-        if (source == null) panel.HorizontalAlignment = HorizontalAlignment.Stretch;
         if (source == null) lamp.Bind(DataContextProperty, new Binding(nameof(AddressRow.Indicator)));
         else lamp.DataContext = source;
         lamp.Bind(BackgroundProperty, new Binding(nameof(Signal.Brush)));
@@ -107,31 +106,15 @@ public partial class MainWindow
         try
         {
             UpdateCheckButton();
-            // Read only saved non-idle addresses and the gateway, never enumerate the CIDR.
-            IEnumerable<Entry> Registered()
+            await foreach (var replies in vm.Data.CheckRegistered([subnet], [subnet.Net], Echo, stop.Token))
             {
-                for (long offset = 0; ; offset += 256)
+                foreach (var (entry, responded) in replies)
                 {
-                    var page = vm.Data.Occupied(subnet, offset, 256).ToArray();
-                    foreach (var entry in page) yield return entry;
-                    if (page.Length < 256) yield break;
+                    var signal = Indicator(subnet, entry)!;
+                    signal.Brush = responded ? online : Brushes.Gray;
+                    if (responded && !pulse.IsEnabled) pulse.Start();
                 }
-            }
-            foreach (var batch in Registered().Chunk(8))
-            {
-                var replies = await Task.WhenAll(batch.Select(async e =>
-                {
-                    try { return await Echo(System.Net.IPAddress.Parse(e.IP), stop.Token); }
-                    catch (Exception) when (!stop.IsCancellationRequested) { return false; }
-                }));
-                stop.Token.ThrowIfCancellationRequested();
-                for (int i = 0; i < batch.Length; i++)
-                {
-                    var signal = Indicator(subnet, batch[i])!;
-                    signal.Brush = replies[i] ? online : Brushes.Gray;
-                    if (replies[i] && !pulse.IsEnabled) pulse.Start();
-                }
-                checkedCount += batch.Length;
+                checkedCount += replies.Length;
                 UpdateCheckButton();
             }
         }
