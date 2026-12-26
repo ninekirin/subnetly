@@ -29,6 +29,20 @@ internal sealed class ThemePalette(string key, string primary, string highlight)
     internal SolidColorBrush Tint { get; } = new() { Opacity = .055 };
     internal SolidColorBrush Outline { get; } = new();
 
+    internal static void StyleNeutral(Button button)
+    {
+        static ResourceDictionary States(string hover, string pressed) => new()
+        {
+            ["ButtonBackgroundPointerOver"] = Brush.Parse(hover),
+            ["ButtonBackgroundPressed"] = Brush.Parse(pressed)
+        };
+
+        // Fluent starts with 20% black on light surfaces and 20% white on dark ones.
+        var themes = button.Resources.ThemeDictionaries;
+        themes[ThemeVariant.Light] = States("#45000000", "#59000000");
+        themes[ThemeVariant.Dark] = States("#24FFFFFF", "#14FFFFFF");
+    }
+
     internal void StylePrimary(Button button)
     {
         var color = Primary.Color;

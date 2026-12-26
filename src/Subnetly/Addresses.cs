@@ -300,7 +300,7 @@ public partial class MainWindow
         editingAddress = e.Address;
         saveEditor = null;
         void CloseEditor() => inspector.Content = null;
-        var dismiss = Btn("Close", CloseEditor);
+        var dismiss = PlainButton("Close", CloseEditor);
         dismiss.Content = new PathIcon
         {
             Width = 12,

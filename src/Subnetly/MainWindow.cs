@@ -100,12 +100,19 @@ public partial class MainWindow : Window
         return row;
     }
 
-    static Button Btn(string key, Action action, bool primary = false)
+    static Button PlainButton(string key, Action action)
     {
         var b = new Button { Content = T(key), CornerRadius = new(6), MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, Padding = new(12, 4) };
-        if (primary) palette.StylePrimary(b);
         b.Click += (_, _) => action();
         return b;
+    }
+
+    static Button Btn(string key, Action action, bool primary = false)
+    {
+        var button = PlainButton(key, action);
+        if (primary) palette.StylePrimary(button);
+        else ThemePalette.StyleNeutral(button);
+        return button;
     }
 
     static Border Box(Control child, int padding = 14) => new()

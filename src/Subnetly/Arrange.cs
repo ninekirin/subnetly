@@ -144,7 +144,7 @@ public partial class MainWindow
         }
         var groupList = ReorderList(groups, group =>
         {
-            var button = Btn("Group", () => Select(group));
+            var button = PlainButton("Group", () => Select(group));
             buttons[group] = button;
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             return button;
@@ -201,7 +201,7 @@ public partial class MainWindow
             labels.Clear();
             list.Content = ReorderList(fields, draft =>
             {
-                var button = Btn("Edit", () => Select(draft));
+                var button = PlainButton("Edit", () => Select(draft));
                 button.Content = draft.Name == "" ? T("NewField") : draft.Name;
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 labels[draft] = button;

@@ -55,6 +55,61 @@ public class DesktopTests
     }
 
     [AvaloniaFact]
+    public void NeutralButtonsDarkenAcrossThemeChangesAndStayStillWhenDisabled()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var vm = new Workspace(new Store(Path.Combine(dir.FullName, "buttons.subnetly"), true));
+            vm.Data.Save(new(0, "", "", new("10.0.0.0/29")));
+            vm.Select(vm.Data.Subnets().Single());
+            var window = new MainWindow(vm);
+            window.Show();
+            try
+            {
+                var buttons = window.GetLogicalDescendants().OfType<Button>().ToList();
+                Button Find(string key) => buttons.Single(b => Equals(b.Content, Texts.T(key)));
+                var more = buttons.Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == Texts.T("SubnetActions"));
+                foreach (var button in new[] { Find("Settings"), Find("Grid"), more })
+                    foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark, ThemeVariant.Light })
+                    {
+                        window.RequestedThemeVariant = theme;
+                        window.UpdateLayout();
+                        var presenter = button.GetVisualDescendants().OfType<ContentPresenter>().First();
+                        double Brightness()
+                        {
+                            var brush = Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background);
+                            double alpha = brush.Color.A / 255d * brush.Opacity;
+                            double surface = theme == ThemeVariant.Light ? 255 : 32;
+                            return brush.Color.R * alpha + surface * (1 - alpha);
+                        }
+                        var point = button.TranslatePoint(new Point(8, 8), window)!.Value;
+                        var normal = Brightness();
+                        window.MouseMove(point);
+                        var hover = Brightness();
+                        window.MouseDown(point, MouseButton.Left);
+                        var pressed = Brightness();
+                        Assert.True(normal > hover && hover > pressed, $"{theme}: {normal} → {hover} → {pressed}");
+                        var outside = new Point(1, 1);
+                        window.MouseMove(outside, RawInputModifiers.LeftMouseButton);
+                        window.MouseUp(outside, MouseButton.Left);
+                        Assert.Equal(normal, Brightness());
+                        button.IsEnabled = false;
+                        var disabled = Brightness();
+                        window.MouseMove(point);
+                        window.MouseDown(point, MouseButton.Left);
+                        Assert.Equal(disabled, Brightness());
+                        window.MouseUp(point, MouseButton.Left);
+                        window.MouseMove(outside);
+                        button.IsEnabled = true;
+                    }
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void ClosedWorkspaceIsCenteredAndPaletteIsIndependentOfAppearance()
     {
         var dir = Directory.CreateTempSubdirectory();

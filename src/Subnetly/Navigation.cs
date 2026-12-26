@@ -130,7 +130,7 @@ public partial class MainWindow
                 list.Children.Add(header);
                 foreach (var s in sort switch { 1 => matches.OrderBy(s => s.Name), 2 => matches.OrderBy(s => s.Net.Start), _ => matches })
                 {
-                    var b = Btn("Edit", () => Choose(s));
+                    var b = PlainButton("Edit", () => Choose(s));
                     visible.Add((s, b));
                     b.Content = s.Name == "" ? Label(s.Net.ToString(), 14, true) : Stack(Label(s.Name, 14, true), Label(s.Net.ToString(), 12));
                     if (b.Content is StackPanel lines) lines.Spacing = 2;
