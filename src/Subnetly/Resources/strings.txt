@@ -127,3 +127,5 @@ ReplaceAsk|Replace the contents of this file?|替换该文件的全部内容？|
 Replace|Replace|替换|取代|取代
 Reveal|Open file location|打开文件位置|開啟檔案位置|開啟檔案位置
 Finder|Show in Finder|在访达中显示|在 Finder 中顯示|在 Finder 中顯示
+DeleteGroup|Delete group|删除分组|刪除群組|刪除群組
+DeleteGroupAsk|Delete all {0} subnets and their address records, including filtered results?|将删除组内全部 {0} 个子网及地址记录，包括筛选隐藏的子网。|將刪除群組內全部 {0} 個子網及位址記錄，包括篩選時隱藏的子網。|將刪除群組內全部 {0} 個子網路及位址紀錄，包括篩選時隱藏的子網路。

@@ -109,6 +109,8 @@ public sealed partial class Store : IDisposable
         return s.Id == 0 ? Scalar("SELECT last_insert_rowid()") : s.Id;
     }
 
+    public void DeleteGroup(string folder) => Execute("DELETE FROM subnets WHERE folder=@p0", folder);
+
     public void Delete(Subnet s) => Execute("DELETE FROM subnets WHERE id=@p0", s.Id);
 
     public void Save(Subnet s, Entry e)

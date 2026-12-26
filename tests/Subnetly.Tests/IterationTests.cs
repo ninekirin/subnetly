@@ -7,6 +7,27 @@ public class IterationTests : IDisposable
     public void Dispose() => dir.Delete(true);
 
     [Fact]
+    public void DeleteGroupCascadesOnlyWithinFolderAndUndoesTogether()
+    {
+        using var db = new Store(FileAt("groups"), true);
+        db.Save(new(0, "A", "a", new("10.0.0.0/24")));
+        db.Save(new(0, "A", "b", new("10.0.1.0/24")));
+        db.Save(new(0, "B", "c", new("10.0.0.0/24")));
+        var original = db.Subnets();
+        foreach (var subnet in original)
+            db.Save(subnet, new Entry(subnet.Net.First, State.Assigned));
+        db.Change(() => db.DeleteGroup("A"));
+        Assert.Equal("B", Assert.Single(db.Subnets()).Folder);
+        foreach (var subnet in original)
+            Assert.Equal(subnet.Folder == "B" ? 1 : 0, db.Entries(subnet).Count());
+        db.Step(false);
+        Assert.Equal(3, db.Subnets().Count);
+        Assert.All(original, subnet => Assert.Single(db.Entries(subnet)));
+        db.Step(true);
+        Assert.Equal("B", Assert.Single(db.Subnets()).Folder);
+    }
+
+    [Fact]
     public void RemovingFieldCleansSparseRowsAndCanBeUndone()
     {
         using var db = new Store(FileAt("fields"), true);

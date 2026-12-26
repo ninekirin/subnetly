@@ -88,7 +88,7 @@ public partial class MainWindow
         var filter = new TextBox { Text = filterText, Watermark = T("Filter") };
         var order = new ComboBox { ItemsSource = new[] { T("Manual"), T("SortName"), T("SortIP") }, SelectedIndex = sort, HorizontalAlignment = HorizontalAlignment.Stretch };
         var list = Stack();
-        list.Margin = new(0, 12);
+        list.Margin = new(0, 0, 0, 12);
         var all = vm.Data.Subnets();
         void Render()
         {
@@ -117,7 +117,7 @@ public partial class MainWindow
         var arrange = Btn("Arrange", Arrange);
         arrange.IsEnabled = all.Count > 1;
         var controls = Stack(filter, order, arrange);
-        controls.Margin = new(0, 9, 0, 0);
+        controls.Margin = new(0, 9, 0, 14);
         Attach(side, controls);
         sidebarScroll = new ScrollViewer { Content = list };
         var scroll = sidebarScroll;
@@ -175,6 +175,21 @@ public partial class MainWindow
         }
         Add("Up", () => Move(-1));
         Add("Down", () => Move(1));
+        if (subnet == null)
+        {
+            Add("DeleteGroup", () =>
+            {
+                var count = vm.Data.Subnets().Count(s => s.Folder == group);
+                var title = Label(group == "" ? T("Ungrouped") : group, 16, true);
+                var warning = Label(string.Format(T("DeleteGroupAsk"), count));
+                warning.TextWrapping = TextWrapping.Wrap;
+                Form("DeleteGroup", Stack(title, warning), () =>
+                {
+                    vm.Data.Change(() => vm.Data.DeleteGroup(group));
+                    if (vm.Current?.Folder == group) vm.Select(vm.Data.Subnets().FirstOrDefault());
+                }, "Delete");
+            });
+        }
         return menu;
     }
 
