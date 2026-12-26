@@ -28,12 +28,24 @@ internal sealed class ThemePalette(string key, string primary, string highlight)
     internal SolidColorBrush Selection { get; } = new() { Opacity = .26 };
     internal SolidColorBrush Tint { get; } = new() { Opacity = .055 };
     internal SolidColorBrush Outline { get; } = new();
+
+    internal void StylePrimary(Button button)
+    {
+        var color = Primary.Color;
+        SolidColorBrush Shade(double factor) => new(Color.FromRgb(
+            (byte)(color.R * factor), (byte)(color.G * factor), (byte)(color.B * factor)));
+        button.Background = Primary;
+        button.Foreground = Brushes.White;
+        button.Resources["ButtonBackgroundPointerOver"] = Shade(.90);
+        button.Resources["ButtonBackgroundPressed"] = Shade(.76);
+        button.Resources["ButtonForegroundPointerOver"] = Brushes.White;
+        button.Resources["ButtonForegroundPressed"] = Brushes.White;
+    }
 }
 
 public partial class MainWindow
 {
     static ThemePalette palette = ThemePalette.All[0];
-    static IBrush Accent => palette.Primary;
     static IBrush Tint => palette.Tint;
     static IBrush Selection => palette.Selection;
     static IBrush Outline => palette.Outline;

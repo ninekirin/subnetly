@@ -103,7 +103,7 @@ public partial class MainWindow : Window
     static Button Btn(string key, Action action, bool primary = false)
     {
         var b = new Button { Content = T(key), CornerRadius = new(6), MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, Padding = new(12, 4) };
-        if (primary) { b.Background = Accent; b.Foreground = Brushes.White; }
+        if (primary) palette.StylePrimary(b);
         b.Click += (_, _) => action();
         return b;
     }

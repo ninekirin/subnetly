@@ -1,5 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -15,6 +18,41 @@ public class DesktopTests
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
+
+    [AvaloniaFact]
+    public void PrimaryButtonsDarkenOnHoverAndAgainOnPress()
+    {
+        foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+            foreach (var palette in ThemePalette.All)
+            {
+                var button = new Button { Content = Texts.T("Save") };
+                palette.StylePrimary(button);
+                var window = new Window { Content = button, RequestedThemeVariant = theme };
+                window.Show();
+                try
+                {
+                    window.UpdateLayout();
+                    var presenter = button.GetVisualDescendants().OfType<ContentPresenter>().First();
+                    Color Background() => Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background).Color;
+                    int Brightness() => Background().R + Background().G + Background().B;
+                    Assert.Equal(palette.Primary.Color, Background());
+                    var normal = Brightness();
+                    var point = button.TranslatePoint(new Point(8, 8), window)!.Value;
+                    window.MouseMove(point);
+                    var hover = Brightness();
+                    Assert.True(hover < normal);
+                    window.MouseDown(point, MouseButton.Left);
+                    Assert.True(Brightness() < hover);
+                    Assert.Equal(Colors.White, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Foreground).Color);
+                    window.MouseUp(point, MouseButton.Left);
+                    Assert.Equal(hover, Brightness());
+                    button.IsEnabled = false;
+                    Assert.NotEqual(palette.Primary.Color, Background());
+                    Assert.NotEqual(hover, Brightness());
+                }
+                finally { window.Close(); }
+            }
+    }
 
     [AvaloniaFact]
     public void ClosedWorkspaceIsCenteredAndPaletteIsIndependentOfAppearance()
