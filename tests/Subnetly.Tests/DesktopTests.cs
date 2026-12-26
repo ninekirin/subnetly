@@ -17,6 +17,28 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void StatusBarWrapsOnlyWhenBothSidesCannotFit()
+    {
+        var stats = new Border { Width = 230, Height = 20 };
+        var pager = new Border { Width = 270, Height = 34 };
+        var bar = new AddressStatusBar(stats, pager);
+        void Layout(double width)
+        {
+            bar.Measure(new Size(width, 100));
+            bar.Arrange(new Rect(0, 0, width, bar.DesiredSize.Height));
+        }
+        Layout(660);
+        Assert.Equal(stats.Bounds.Center.Y, pager.Bounds.Center.Y);
+        Assert.Equal(660, pager.Bounds.Right);
+        Layout(350);
+        Assert.True(stats.Bounds.Bottom < pager.Bounds.Top);
+        Assert.Equal(350, pager.Bounds.Right);
+        pager.IsVisible = false;
+        Layout(350);
+        Assert.Equal(20, bar.Bounds.Height);
+    }
+
+    [AvaloniaFact]
     public void ArrowKeysFollowSidebarOrderAcrossGroups()
     {
         var dir = Directory.CreateTempSubdirectory();

@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     ContentControl center = new();
     ContentControl inspector = new();
     TextBlock footer = Label("");
+    ContentControl statusBar = new();
     TextBox? search;
     static readonly IBrush Accent = Brush.Parse("#4165DC");
     static readonly IBrush Tint = Brush.Parse("#10828DAA");
@@ -112,8 +113,7 @@ public partial class MainWindow : Window
         search = null;
         saveEditor = null;
         var root = new DockPanel();
-        footer.Margin = new(18, 9);
-        footer.IsVisible = vm.Current != null;
+        statusBar = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new(18, 7), IsVisible = vm.Current != null };
 
         var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
@@ -144,8 +144,8 @@ public partial class MainWindow : Window
             side.Children.Add(new Border());
         }
         Attach(root, Box(side, 0), Avalonia.Controls.Dock.Left);
-        Attach(root, footer, Dock.Bottom);
         Attach(root, inspector, Avalonia.Controls.Dock.Right);
+        Attach(root, statusBar, Dock.Bottom);
         root.Children.Add(center);
         Content = root;
         footer.Text = "";

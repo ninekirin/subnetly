@@ -25,6 +25,7 @@ public partial class MainWindow
         var s = vm.Current!;
         var n = s.Net;
         var used = vm.Data.Used(s);
+        footer = Label("");
         footer.Text = $"{T("Used")}  {used}/{n.Usable}  ·  {(double)used / n.Usable:P1}      {T("Available")}  {n.Usable - used}";
         var input = search = new TextBox { Width = 190, Watermark = T("Search"), Text = vm.Query };
         var filter = new ComboBox { ItemsSource = States.Prepend("All").Select(T).ToArray(), SelectedIndex = vm.Filter is State f ? (int)f + 1 : 0, Width = 125 };
@@ -60,9 +61,15 @@ public partial class MainWindow
             var width = toolbar.Bounds.Width;
             filter.Width = width < 320 ? 108 : 125;
             input.Width = Math.Clamp(width - filter.Width - 22, 120, 190);
-            page.Width = width < 320 ? 46 : 64;
-            pager.Spacing = width < 320 ? 5 : 9;
-            prev.Padding = next.Padding = new Thickness(width < 320 ? 6 : 12, 4);
+        };
+        var bar = new AddressStatusBar(footer, pager);
+        statusBar.Content = bar;
+        bar.SizeChanged += (_, _) =>
+        {
+            var compact = bar.Bounds.Width < 340;
+            page.Width = compact ? 46 : 64;
+            pager.Spacing = compact ? 4 : 9;
+            prev.Padding = next.Padding = new Thickness(compact ? 5 : 12, 4);
         };
         var layout = Stack(AddressHeader(s), toolbar);
         if (vm.Table)
@@ -85,15 +92,12 @@ public partial class MainWindow
         layout.Margin = new(18, 14, 18, 0);
         layout.Spacing = 10;
         refreshTable = null;
-        pager.HorizontalAlignment = HorizontalAlignment.Center;
-        pager.Margin = new(0, 8, 0, 0);
         if (vm.Table)
         {
             var panel = new DockPanel();
             var header = new ScrollViewer { Content = layout };
             panel.SizeChanged += (_, _) => header.MaxHeight = Math.Max(110, panel.Bounds.Height * .48);
             Attach(panel, header);
-            Attach(panel, pager, Dock.Bottom);
             panel.Children.Add(area);
             center.Content = panel;
         }
@@ -101,7 +105,6 @@ public partial class MainWindow
         {
             layout.Children.Add(legend);
             layout.Children.Add(area);
-            layout.Children.Add(pager);
             var scroll = Scroll(layout);
             scroll.SizeChanged += (_, _) => layout.Width = Math.Max(520, scroll.Bounds.Width - 52);
             center.Content = scroll;
@@ -395,4 +398,41 @@ public partial class MainWindow
 internal static class DisplayExtensions
 {
     public static string DefaultIfBlank(this string value) => value == "" ? "—" : value;
+}
+
+// Measure translated labels and actual page counts before deciding whether to wrap.
+internal sealed class AddressStatusBar : Panel
+{
+    readonly Control stats;
+    readonly Control pager;
+
+    internal AddressStatusBar(Control stats, Control pager)
+    {
+        Children.Add(this.stats = stats);
+        Children.Add(this.pager = pager);
+    }
+
+    bool Wrap(double width) => pager.IsVisible && stats.DesiredSize.Width + 16 + pager.DesiredSize.Width > width;
+
+    protected override Size MeasureOverride(Size available)
+    {
+        stats.Measure(available);
+        pager.Measure(Size.Infinity);
+        var left = stats.DesiredSize;
+        var right = pager.DesiredSize;
+        return Wrap(available.Width)
+            ? new Size(Math.Max(left.Width, right.Width), left.Height + 6 + right.Height)
+            : new Size(left.Width + right.Width, Math.Max(left.Height, right.Height));
+    }
+
+    protected override Size ArrangeOverride(Size size)
+    {
+        var left = stats.DesiredSize;
+        var right = pager.DesiredSize;
+        var wrap = Wrap(size.Width);
+        stats.Arrange(new Rect(0, wrap ? 0 : (size.Height - left.Height) / 2, left.Width, left.Height));
+        pager.Arrange(new Rect(size.Width - right.Width, wrap ? size.Height - right.Height : (size.Height - right.Height) / 2,
+            right.Width, right.Height));
+        return size;
+    }
 }
