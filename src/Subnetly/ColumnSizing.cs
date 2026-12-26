@@ -10,24 +10,17 @@ public partial class MainWindow
 {
     static void EnableSizing(DataGrid table, Func<object, DataGridColumn, string> value)
     {
-        // Leave space between the final divider and the vertical scrollbar.
-        table.Columns.Add(new DataGridTextColumn
-        {
-            Header = new Border(),
-            Width = new DataGridLength(28),
-            MinWidth = 28,
-            CanUserResize = false,
-            CanUserSort = false
-        });
         DataGridColumn? Divider(PointerEventArgs e)
         {
             var header = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<DataGridColumnHeader>().FirstOrDefault();
             if (header == null) return null;
             var col = table.Columns.FirstOrDefault(c => ReferenceEquals(c.Header, header.Content));
-            if (col == null) return null;
             var x = e.GetPosition(header).X;
+            // Use the native filler only as a hit area, never as a selectable column.
+            if (col == null)
+                return x <= 9 ? table.Columns.MaxBy(c => c.DisplayIndex) : null;
             if (x <= 9) col = table.Columns.FirstOrDefault(c => c.DisplayIndex == col.DisplayIndex - 1);
-            else if (header.Bounds.Width - x > 10) return null;
+            else if (header.Bounds.Width - x > (col.DisplayIndex == table.Columns.Count - 1 ? 15 : 10)) return null;
             return col?.CanUserResize == true ? col : null;
         }
 

@@ -88,6 +88,7 @@ public partial class MainWindow
         var filter = new TextBox { Text = filterText, Watermark = T("Filter") };
         var order = new ComboBox { ItemsSource = new[] { T("Manual"), T("SortName"), T("SortIP") }, SelectedIndex = sort, HorizontalAlignment = HorizontalAlignment.Stretch };
         var list = Stack();
+        list.Spacing = 3;
         list.Margin = new(0, 0, 0, 12);
         var all = vm.Data.Subnets();
         var visible = new List<(Subnet Subnet, Button Button)>();
@@ -131,6 +132,7 @@ public partial class MainWindow
                     var b = Btn("Edit", () => Choose(s));
                     visible.Add((s, b));
                     b.Content = s.Name == "" ? Label(s.Net.ToString(), 14, true) : Stack(Label(s.Name, 14, true), Label(s.Net.ToString(), 12));
+                    if (b.Content is StackPanel lines) lines.Spacing = 2;
                     b.HorizontalAlignment = HorizontalAlignment.Stretch;
                     b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
                     b.ContextMenu = Actions(group.Key, s);

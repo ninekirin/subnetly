@@ -59,6 +59,7 @@ public class DesktopTests
             window.Content = table;
             window.Show();
             window.UpdateLayout();
+            Assert.Equal(4, table.Columns.Count);
             var column = table.Columns[3];
             var header = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
                 .Single(h => Equals(h.Content, column.Header));
@@ -174,7 +175,9 @@ public class DesktopTests
             var measure = new TextBlock { FontSize = cellText.FontSize, FontFamily = cellText.FontFamily, Text = "192.168.0.123" };
             measure.Measure(Size.Infinity);
             Assert.True(cellText.Bounds.Width >= measure.DesiredSize.Width);
-            var hostColumn = table.Columns[1];
+            Assert.Equal(6, table.Columns.Count);
+            Assert.Equal(Texts.T("Mac"), Assert.IsType<TextBlock>(table.Columns[1].Header).Text);
+            var hostColumn = table.Columns[2];
             var hostHeader = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
                 .Single(h => ReferenceEquals(h.Content, hostColumn.Header));
             var pin = Assert.IsType<MenuItem>(Assert.IsType<ContextMenu>(hostHeader.ContextMenu).Items[0]);

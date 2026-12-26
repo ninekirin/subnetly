@@ -19,7 +19,7 @@ public partial class MainWindow
         {
             Item = item;
             var extra = item.Values();
-            Cells = [item.IP, item.Host, item.Mac, T(Kind(subnet, item)), item.Port, item.Description, .. fields.Select(f => extra.GetValueOrDefault(f.Name, ""))];
+            Cells = [item.IP, item.Mac, item.Host, T(Kind(subnet, item)), item.Port, item.Description, .. fields.Select(f => extra.GetValueOrDefault(f.Name, ""))];
             int color = item.Address == subnet.Router ? 6 : !subnet.Net.Contains(item.Address) ? item.Address == subnet.Net.Start ? 4 : 5 : (int)item.Status;
             Tint = Brush.Parse(Colors[color]);
             OnPropertyChanged(nameof(Tint));
@@ -29,13 +29,13 @@ public partial class MainWindow
 
     readonly Dictionary<string, double> widths = [];
     readonly HashSet<string> pinned = ["standard:IP"];
-    static readonly string[] standardColumns = ["IP", "Host", "Mac", "Status", "Port", "Description"];
+    static readonly string[] standardColumns = ["IP", "Mac", "Host", "Status", "Port", "Description"];
     Action<long>? refreshTable;
 
     Control BuildTable(Subnet subnet)
     {
         var fields = vm.Data.Parameters();
-        string[] titles = [T("IP"), T("Host"), T("Mac"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)];
+        string[] titles = [T("IP"), T("Mac"), T("Host"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)];
         var table = new DataGrid
         {
             AutoGenerateColumns = false,
@@ -86,7 +86,7 @@ public partial class MainWindow
         table.FrozenColumnCount = keys.Count(pinned.Contains);
         var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
         EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]]);
-        var column = new ComboBox { ItemsSource = titles, SelectedIndex = 1, Width = 135 };
+        var column = new ComboBox { ItemsSource = titles, SelectedIndex = 2, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
         bool Match(AddressRow r) => column.SelectedIndex < 0 || r.Cells[column.SelectedIndex].Contains(Value(query), StringComparison.OrdinalIgnoreCase);
