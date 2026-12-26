@@ -17,6 +17,30 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void BrandIconStaysBlueAcrossThemeChanges()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "icon.subnetly"), true);
+            var window = new MainWindow(new Workspace(db));
+            window.Show();
+            try
+            {
+                var logo = window.GetLogicalDescendants().OfType<PathIcon>().Single(i => i.Width == 23);
+                foreach (var theme in new[] { Avalonia.Styling.ThemeVariant.Dark, Avalonia.Styling.ThemeVariant.Light })
+                {
+                    window.RequestedThemeVariant = theme;
+                    window.UpdateLayout();
+                    Assert.Equal(Avalonia.Media.Color.Parse("#4165DC"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(logo.Foreground).Color);
+                }
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void PingStatusFollowsManagedAddressesAcrossViewsWithoutWriting()
     {
         var dir = Directory.CreateTempSubdirectory();

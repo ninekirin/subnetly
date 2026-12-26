@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     TextBlock footer = Label("");
     ContentControl statusBar = new();
     TextBox? search;
+    static readonly IBrush BrandBlue = Brush.Parse("#4165DC");
     static readonly IBrush Accent = Brush.Parse("#45494D");
     static readonly IBrush Tint = Brush.Parse("#10939597");
     static readonly IBrush Line = Brush.Parse("#38939597");
@@ -153,7 +154,7 @@ public partial class MainWindow : Window
         statusBar = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new(18, 7), IsVisible = vm.Current != null };
 
         var side = new DockPanel { Width = 236, Margin = new(14) };
-        var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
+        var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = BrandBlue, Width = 23, Height = 23 };
         var files = MenuButton("Data", FileKeys);
         var edit = MenuButton("Edit", EditKeys);
         var tools = MenuButton("Tools", ToolKeys);
