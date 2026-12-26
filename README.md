@@ -1,4 +1,4 @@
-# Subnetly 0.8.0
+# Subnetly 0.9.0
 
 A lightweight, modern IP address management tool.
 
@@ -24,6 +24,10 @@ dotnet test
 - 每页最多 256 个地址。输入页码后回车跳转。输入完整 IP 自动定位，关键词和状态即时筛选当前页。按 Enter 或「查找下页」循环定位其他页中符合条件的已存记录。
 - macOS 使用 ⌘，Windows 和 Linux 使用 Ctrl。配合 N 新建子网、O 打开文件、F 聚焦搜索。Esc 关闭对话框。
 - 设置中可切换系统、浅色和深色主题，语言支持 English、简体中文、繁體中文（香港、台灣）。保存即生效。
+
+在「工具箱 → MAC 厂商查询」粘贴 MAC，或在地址编辑窗格输入 MAC。悬停在 MAC 列、矩阵单元格或探测结果上也可查看厂商。离线数据库来自 [IEEE 公开登记表](https://regauth.standards.ieee.org/standards-ra-web/pub/view.html)，覆盖 [MA-L](https://standards-oui.ieee.org/oui/oui.csv)、[MA-M](https://standards-oui.ieee.org/oui28/mam.csv)、[MA-S](https://standards-oui.ieee.org/oui36/oui36.csv) 和 [IAB](https://standards-oui.ieee.org/iab/iab.csv)。优先匹配最长前缀，显示登记组织，可能与设备整机品牌不同。本地管理及随机地址单独标识。维护者可用 `python3 scripts/update-vendors.py` 刷新内置数据，再构建发布。运行应用不会上传 MAC。
+
+「编辑 → 恢复全部自动列宽」会清除当前文件所有手动列宽，保留固定列和隐藏空闲地址选项。
 
 在文件菜单中选择「在访达中显示」或「打开文件位置」可定位当前数据库。地址表及导入预览表支持拖动列头分隔线调整宽度，双击分隔线按当前页筛选结果和列名自动调整，最大宽度为 900 点。
 
@@ -67,7 +71,13 @@ dotnet test
 
 默认数据库 Subnetly.subnetly 和偏好 settings.json 位于系统 LocalApplicationData 下的 Subnetly 目录。macOS 路径为 ~/Library/Application Support/Subnetly。将鼠标悬停在文件按钮上可查看当前路径。下次启动自动重开上一次的文件。
 
-文件菜单可新建或打开独立数据库。
+文件菜单可新建或打开独立数据库。先把发布目录放到固定位置，再选择「文件 → 设置 .subnetly 默认打开方式」。双击文件时会优先打开指定文件，并沿用旧文件升级确认流程。
+
+- macOS 在访达中选中文件，按 ⌘I，在「打开方式」选择 Subnetly 并点击「全部更改」。
+- Windows 右键文件，在「打开方式」选择其他应用，浏览到 Subnetly.exe 并选择「始终」。
+- Linux 在应用的默认打开方式对话框点击「设为默认应用」，或运行发布目录下的 `./register-subnetly.sh`。脚本使用 shared-mime-info 和 xdg-utils，只为当前用户注册。移动目录后需要重新注册。
+
+「关于」显示当前文件的格式版本。SQLite 文件头中的 `PRAGMA user_version;` 记录格式版本，`PRAGMA application_id;` 返回应用标识 1397637716。格式 0 是初始结构，1 增加端口、自定义参数和排序，2 增加 view_settings 保存视图偏好。
 
 文件格式版本与应用版本分开管理。当前格式为 2，首次打开格式 0 或 1 的文件时会提示升级。取消会保留原文件，确认后先在同目录创建带原格式版本和时间戳的 .subnetly 备份，再升级。旧版程序可能无法打开升级后的文件，或无法保留新的更改。继续使用旧版时请打开升级前的备份。超出支持范围的格式会被拒绝。恢复旧备份时仅升级新副本。
 
@@ -102,10 +112,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.8.0/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.9.0/win-x64
 ```
 
-| 目标目录（artifacts/0.8.0/ 下） | 入口 |
+| 目标目录（artifacts/0.9.0/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |
