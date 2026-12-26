@@ -39,7 +39,8 @@ dotnet test
 
 「工具箱 → NAT 类型检测」无需打开文件。点击「开始检测」，默认通过 IPv4 UDP 依次运行两种标准，也可单独选择。检测期间可取消，结果仅在窗口中显示。
 
-- [RFC 3489](https://www.rfc-editor.org/rfc/rfc3489.html#section-10.1) 显示 NAT 类型，[RFC 5780](https://www.rfc-editor.org/rfc/rfc5780.html#section-4.3) 显示映射与过滤行为。分类使用 RFC 英文术语。每项标准独立显示完整结果或「检测失败」。
+- [RFC 3489](https://www.rfc-editor.org/rfc/rfc3489.html#section-10.1) 显示 `FullCone`、`RestrictedCone`、`PortRestrictedCone`、`Symmetric`、`OpenInternet` 或 `SymmetricUDPFirewall`。初始绑定重试后始终无响应时显示 `UDPBlocked`，单台服务器同样适用。
+- [RFC 5780](https://www.rfc-editor.org/rfc/rfc5780.html#section-4.3) 分行显示 `Mapping` 和 `Filtering`。行为值为 `EndpointIndependent`、`AddressDependent` 或 `AddressAndPortDependent`。每项标准独立显示完整结果或「检测失败」。
 - 自动模式从[内置 STUN 清单](https://github.com/pradt2/always-online-stun/blob/master/valid_nat_testing_hosts.txt)中最多尝试 4 台服务器，总时限 40 秒。也可指定服务器或输入域名、IPv4 和可选端口，例如 `stun.example.org:3478`。参与检测的服务器会收到出口 IP 和端口。
 
 「工具箱 → 本机网络探测」可选本机、已有路由或自定义。只有自定义显示输入框。多个私有 IPv4 CIDR 用英文逗号分隔，例如 `192.168.100.0/24, 10.111.241.0/24`。「探测设备」合并了 ICMP Ping。单个私有网段（/24 到 /32）逐个检查可用地址，包括未登记地址和网关。多个网段或更大的自定义网段只检查已登记设备和网关，重复 IP 检查一次。更大的本机网段还会检查本机、Bonjour 及邻居表中的设备。跨路由无法从本地 ARP 表获取远端 MAC。

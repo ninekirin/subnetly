@@ -3,7 +3,7 @@ using System.Net.Sockets;
 
 namespace Subnetly;
 
-internal enum NatType { Open, Firewall, FullCone, Restricted, PortRestricted, Symmetric }
+internal enum NatType { Open, Firewall, FullCone, Restricted, PortRestricted, Symmetric, UDPBlocked }
 internal enum Behavior { Independent, Address, AddressPort }
 internal enum NatIssue { Timeout, Unsupported, Network, Partial, NoAlternate, ChangeRejected }
 internal record NatReport(IPEndPoint? Local, IPEndPoint? Mapped = null, NatType? Type = null,
@@ -32,6 +32,8 @@ internal static class NatTest
             (NatIssue.Timeout or NatIssue.Unsupported or NatIssue.NoAlternate or NatIssue.ChangeRejected)) return report;
         token.ThrowIfCancellationRequested();
         var retry = await Attempt(NatProtocol.Rfc5780);
+        // A reply to either framing rules out an initial binding timeout.
+        if (retry.Issue == NatIssue.Timeout && report.Issue != NatIssue.Timeout) return report;
         return retry.Mapped == null && report.Mapped != null ? report : retry;
     }
 

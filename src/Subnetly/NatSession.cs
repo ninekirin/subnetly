@@ -20,6 +20,9 @@ internal static class NatSession
     {
         // A protocol must finish on one server before publishing any measurements.
         var completed = new HashSet<NatProtocol>();
+        (StunServer Host, NatReport Report)? timeout = null;
+        int silentServers = 0;
+        bool receivedReply = false;
         foreach (var host in servers)
         {
             token.ThrowIfCancellationRequested();
@@ -50,10 +53,25 @@ internal static class NatSession
                     continue;
                 }
                 token.ThrowIfCancellationRequested();
+                if (report.Issue == NatIssue.Timeout && report.Mapped == null)
+                {
+                    if (protocol == NatProtocol.Rfc3489)
+                    {
+                        timeout = (host, report);
+                        silentServers++;
+                    }
+                    continue;
+                }
+                if (report.Issue != NatIssue.Network) receivedReply = true;
                 if (!Complete(protocol, report)) continue;
                 completed.Add(protocol);
                 update(host, protocol, report);
             }
+            // Three silent dual-protocol attempts fit within the automatic session budget.
+            if (!receivedReply && silentServers >= 3) break;
         }
+        token.ThrowIfCancellationRequested();
+        if (!receivedReply && timeout is { } silent)
+            update(silent.Host, NatProtocol.Rfc3489, new(silent.Report.Local, Type: NatType.UDPBlocked));
     }
 }

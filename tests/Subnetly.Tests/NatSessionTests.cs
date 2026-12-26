@@ -71,6 +71,16 @@ public class NatSessionTests
     }
 
     [Fact]
+    public async Task SilentFirstServerDoesNotHideALaterClassification()
+    {
+        var reports = new List<NatReport>();
+        await NatSession.Run(Servers, [NatProtocol.Rfc3489], (ep, _, _) => Task.FromResult(
+            ep.Port == 3401 ? new NatReport(ep, Issue: NatIssue.Timeout) : new NatReport(ep, ep, NatType.Open)),
+            (_, _) => { }, (_, _, r) => reports.Add(r), default);
+        Assert.Equal(NatType.Open, Assert.Single(reports).Type);
+    }
+
+    [Fact]
     public async Task CancellationPreventsFurtherServerContact()
     {
         using var stop = new CancellationTokenSource();

@@ -244,19 +244,17 @@ NatCancelled|Test cancelled|已取消检测|已取消測試|已取消測試
 NatLocal|Local endpoint|本机地址和端口|本機位址和連接埠|本機位址和連接埠
 NatMapped|Mapped endpoint|出口地址和端口|出口位址和連接埠|對外位址和連接埠
 NatType|NAT type|NAT 类型|NAT 類型|NAT 類型
-NatOpen|Open Internet|Open Internet|Open Internet|Open Internet
-NatFirewall|Symmetric UDP Firewall|Symmetric UDP Firewall|Symmetric UDP Firewall|Symmetric UDP Firewall
-NatFullCone|Full Cone NAT|Full Cone NAT|Full Cone NAT|Full Cone NAT
-NatRestricted|Restricted Cone NAT|Restricted Cone NAT|Restricted Cone NAT|Restricted Cone NAT
-NatPortRestricted|Port Restricted Cone NAT|Port Restricted Cone NAT|Port Restricted Cone NAT|Port Restricted Cone NAT
-NatSymmetric|Symmetric NAT|Symmetric NAT|Symmetric NAT|Symmetric NAT
-NatMapping|Mapping|映射行为|映射行為|映射行為
-NatFiltering|Filtering|过滤行为|過濾行為|過濾行為
+NatOpen|OpenInternet|OpenInternet|OpenInternet|OpenInternet
+NatFirewall|SymmetricUDPFirewall|SymmetricUDPFirewall|SymmetricUDPFirewall|SymmetricUDPFirewall
+NatFullCone|FullCone|FullCone|FullCone|FullCone
+NatRestricted|RestrictedCone|RestrictedCone|RestrictedCone|RestrictedCone
+NatPortRestricted|PortRestrictedCone|PortRestrictedCone|PortRestrictedCone|PortRestrictedCone
+NatSymmetric|Symmetric|Symmetric|Symmetric|Symmetric
+NatUDPBlocked|UDPBlocked|UDPBlocked|UDPBlocked|UDPBlocked
+NatMapping|Mapping|Mapping|Mapping|Mapping
+NatFiltering|Filtering|Filtering|Filtering|Filtering
 NatAuto|Automatic selection|自动选择|自動選擇|自動選擇
 NatFailed|Test failed|检测失败|測試失敗|測試失敗
-NatIndependentMapping|Endpoint-Independent Mapping|Endpoint-Independent Mapping|Endpoint-Independent Mapping|Endpoint-Independent Mapping
-NatIndependentFiltering|Endpoint-Independent Filtering|Endpoint-Independent Filtering|Endpoint-Independent Filtering|Endpoint-Independent Filtering
-NatAddressMapping|Address-Dependent Mapping|Address-Dependent Mapping|Address-Dependent Mapping|Address-Dependent Mapping
-NatAddressFiltering|Address-Dependent Filtering|Address-Dependent Filtering|Address-Dependent Filtering|Address-Dependent Filtering
-NatAddressPortMapping|Address and Port-Dependent Mapping|Address and Port-Dependent Mapping|Address and Port-Dependent Mapping|Address and Port-Dependent Mapping
-NatAddressPortFiltering|Address and Port-Dependent Filtering|Address and Port-Dependent Filtering|Address and Port-Dependent Filtering|Address and Port-Dependent Filtering
+NatIndependent|EndpointIndependent|EndpointIndependent|EndpointIndependent|EndpointIndependent
+NatAddress|AddressDependent|AddressDependent|AddressDependent|AddressDependent
+NatAddressPort|AddressAndPortDependent|AddressAndPortDependent|AddressAndPortDependent|AddressAndPortDependent

@@ -41,11 +41,11 @@ public partial class MainWindow
         if (protocol == NatProtocol.Rfc3489) Fact("NatType", T($"Nat{report.Type}"), true);
         else
         {
-            Fact("NatMapping", T($"Nat{report.Mapping}Mapping"), true);
-            Fact("NatFiltering", T($"Nat{report.Filtering}Filtering"), true);
+            Fact("NatMapping", T($"Nat{report.Mapping}"), true);
+            Fact("NatFiltering", T($"Nat{report.Filtering}"), true);
         }
-        Fact("NatLocal", report.Local!.ToString());
-        Fact("NatMapped", report.Mapped!.ToString());
+        if (report.Local != null) Fact("NatLocal", report.Local.ToString());
+        if (report.Mapped != null) Fact("NatMapped", report.Mapped.ToString());
         return Box(panel);
     }
 

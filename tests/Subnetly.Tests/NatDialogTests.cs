@@ -33,10 +33,12 @@ public class NatDialogTests
                 var calls = new List<(IPEndPoint, NatProtocol)>();
                 var hold = false;
                 var partial = false;
+                var timeout = false;
                 window.ShowNatTester(async (ep, protocol, ct) =>
                 {
                     calls.Add((ep, protocol));
                     if (hold) await Task.Delay(Timeout.Infinite, ct);
+                    if (timeout) return new(ep, Issue: NatIssue.Timeout);
                     if (partial && protocol == NatProtocol.Rfc5780)
                         return new(ep, ep, Mapping: Behavior.Address, Issue: NatIssue.Partial);
                     return protocol == NatProtocol.Rfc3489 ? new(ep, ep, NatType.Open) :
@@ -62,14 +64,24 @@ public class NatDialogTests
                 Click("NatStart");
                 var endpoint = new IPEndPoint(IPAddress.Loopback, 45678);
                 Assert.Equal([(endpoint, NatProtocol.Rfc3489), (endpoint, NatProtocol.Rfc5780)], calls);
-                foreach (var value in new[] { "Open Internet", "Endpoint-Independent Mapping", "Address and Port-Dependent Filtering" })
-                    Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == value);
+                Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == "OpenInternet");
+                foreach (var (label, value) in new[] { ("Mapping", "EndpointIndependent"), ("Filtering", "AddressAndPortDependent") })
+                {
+                    var name = controls.OfType<TextBlock>().Single(t => t.Text == label);
+                    var row = Assert.IsType<Grid>(name.Parent);
+                    Assert.Equal(value, row.Children.OfType<SelectableTextBlock>().Single().Text);
+                }
                 partial = true;
                 Click("NatStart");
                 Assert.Single(controls.OfType<TextBlock>(), t => t.Text == T("NatFailed"));
                 Assert.Equal(3, controls.OfType<SelectableTextBlock>().Count());
-                Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == "Open Internet");
+                Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == "OpenInternet");
                 Assert.DoesNotContain(controls.OfType<TextBlock>(), t => t.Text == T("NatMapping"));
+                timeout = true;
+                Click("NatStart");
+                Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == "UDPBlocked");
+                Assert.Single(controls.OfType<TextBlock>(), t => t.Text == T("NatFailed"));
+                Assert.DoesNotContain(controls.OfType<TextBlock>(), t => t.Text == T("NatMapped"));
                 lists[1].SelectedIndex = 2;
                 Assert.Empty(controls.OfType<SelectableTextBlock>());
                 hold = true;
