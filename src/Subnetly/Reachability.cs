@@ -59,18 +59,18 @@ public partial class MainWindow
         var panel = new DockPanel { HorizontalAlignment = source == null ? HorizontalAlignment.Stretch : HorizontalAlignment.Center };
         var lamp = new Border
         {
-            Width = 7,
-            Height = 7,
+            Width = source == null ? 7 : 5,
+            Height = source == null ? 7 : 5,
             CornerRadius = new(4),
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 4, 0)
+            Margin = new Thickness(0, 0, source == null ? 8 : 2, 0)
         };
         if (source == null) lamp.Bind(DataContextProperty, new Binding(nameof(AddressRow.Indicator)));
         else lamp.DataContext = source;
         lamp.Bind(BackgroundProperty, new Binding(nameof(Signal.Brush)));
         lamp.Bind(IsVisibleProperty, new Binding(nameof(Signal.Visible)) { FallbackValue = false });
         lamp.Bind(ToolTip.TipProperty, new Binding(nameof(Signal.Hint)));
-        Attach(panel, lamp, Dock.Left);
+        Attach(panel, lamp, source == null ? Dock.Right : Dock.Left);
         panel.Children.Add(text);
         return panel;
     }

@@ -52,7 +52,18 @@ public partial class MainWindow
         var modes = Row(matrix, table);
         modes.Spacing = 0;
         var heading = new DockPanel();
-        Attach(heading, Row(CheckButton(s), modes, more), Dock.Right);
+        var check = CheckButton(s);
+        var commands = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        check.Margin = new Thickness(0, 0, 9, 0);
+        commands.Children.Add(check);
+        commands.Children.Add(Row(modes, more));
+        Attach(heading, commands, Dock.Right);
+        heading.SizeChanged += (_, _) =>
+        {
+            var compact = heading.Bounds.Width < 455;
+            DockPanel.SetDock(commands, compact ? Dock.Bottom : Dock.Right);
+            commands.Margin = new Thickness(0, compact ? 6 : 0, 0, 0);
+        };
         var title = Label(string.IsNullOrWhiteSpace(s.Name) ? net.ToString() : s.Name, 21, true);
         title.Margin = new(0, 0, 10, 0);
         title.TextWrapping = TextWrapping.Wrap;
