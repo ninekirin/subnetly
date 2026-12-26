@@ -138,7 +138,7 @@ public class DesktopTests
             var actionsMenu = Controls<Button>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("SubnetActions")));
             Assert.Equal(2, Assert.IsType<MenuFlyout>(actionsMenu.Flyout).Items.Count);
             var details = Controls<Button>().Single(b => Equals(b.Content, Texts.T("SubnetDetails")));
-            Assert.True(Controls<SelectableTextBlock>().Single(b => b.Text == "Office devices").IsEffectivelyVisible);
+            Assert.True(Controls<SelectableTextBlock>().Single(b => b.Text == "192.168.0.0/24    Office devices").IsEffectivelyVisible);
             var facts = Assert.IsType<WrapPanel>(details.Parent); facts.Width = 1250;
             window.UpdateLayout();
             Assert.False(details.IsVisible);

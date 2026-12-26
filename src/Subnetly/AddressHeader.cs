@@ -58,24 +58,18 @@ public partial class MainWindow
         title.TextWrapping = TextWrapping.Wrap;
         heading.Children.Add(title);
 
-        var subtitle = new WrapPanel();
-        if (!string.IsNullOrWhiteSpace(s.Name))
-            subtitle.Children.Add(new SelectableTextBlock
-            {
-                Text = net.ToString(),
-                FontSize = 14,
-                Margin = new(0, 0, 14, 0)
-            });
+        // Keep mixed CJK and Latin glyphs on the same typographic baseline.
+        var caption = string.IsNullOrWhiteSpace(s.Name) ? "" : net.ToString();
         if (!string.IsNullOrWhiteSpace(s.Notes))
-            subtitle.Children.Add(new SelectableTextBlock
-            {
-                Text = s.Notes,
-                FontSize = 13,
-                Opacity = .75,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center
-            });
-        subtitle.IsVisible = subtitle.Children.Count > 0;
+            caption = caption.Length == 0 ? s.Notes : $"{caption}    {s.Notes}";
+        var subtitle = new SelectableTextBlock
+        {
+            Text = caption,
+            FontSize = 14,
+            Opacity = .82,
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = caption.Length > 0
+        };
         var identity = Stack(heading, subtitle);
         identity.Spacing = 1;
 
