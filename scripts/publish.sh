@@ -10,8 +10,9 @@ for rid do
     out="artifacts/0.1.0/$rid"
     case "$rid" in
         osx-*)
-            mkdir -p "$out/Subnetly.app/Contents"
+            mkdir -p "$out/Subnetly.app/Contents/Resources"
             cp scripts/Info.plist "$out/Subnetly.app/Contents/"
+            cp src/Subnetly/Assets/Subnetly.icns "$out/Subnetly.app/Contents/Resources/"
             out="$out/Subnetly.app/Contents/MacOS";;
     esac
     dotnet publish src/Subnetly -c Release -r "$rid" --self-contained true -p:DebugType=None -o "$out"

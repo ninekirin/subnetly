@@ -3,6 +3,7 @@
 <key>CFBundleName</key><string>Subnetly</string>
 <key>CFBundleIdentifier</key><string>com.kirin.subnetly</string>
 <key>CFBundleExecutable</key><string>Subnetly</string>
+<key>CFBundleIconFile</key><string>Subnetly.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
