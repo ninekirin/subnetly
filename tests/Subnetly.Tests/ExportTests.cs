@@ -20,6 +20,51 @@ public class ExportTests : IDisposable
     }
 
     [Fact]
+    public void SingleSheetHasOnlySelectedColumnsAndNoHiddenRows()
+    {
+        using var db = Create(1);
+        db.Save(new(0, "B", "name", new("192.168.0.0/16")));
+        db.Save(db.Subnets().Single(s => s.Folder == "B"), row with { Extra = Entry.Pack(new() { ["type"] = "PC" }) });
+        var path = Path.Combine(dir.FullName, "report.xlsx");
+        AddressExport.Save(path, db, options: new(ExcelLayout.Single, ["Group", "IP", "@type"], "Lab/IT"));
+        using var file = SpreadsheetDocument.Open(path, false);
+        Assert.Empty(new OpenXmlValidator().Validate(file));
+        Assert.Equal("Lab-IT", Assert.Single(file.WorkbookPart!.Workbook.Descendants<Sheet>()).Name!.Value);
+        var sheet = Assert.Single(file.WorkbookPart.WorksheetParts).Worksheet;
+        Assert.Equal("A1:C3", sheet.GetFirstChild<AutoFilter>()!.Reference!.Value);
+        var rows = sheet.Descendants<Row>().ToArray();
+        Assert.All(rows, r => Assert.False(r.Hidden!.Value));
+        Assert.Equal(new[] { Texts.T("Group"), Texts.T("IP"), "type" }, rows[0].Elements<Cell>().Select(c => c.InnerText));
+        Assert.Contains(rows, r => r.Elements<Cell>().Select(c => c.InnerText).SequenceEqual(["B", row.IP, "PC"]));
+    }
+
+    [Theory]
+    [InlineData(false, 5)]
+    [InlineData(true, 3)]
+    public void GroupByRowAcrossSubnetsKeepsEveryRecord(bool normalize, int count)
+    {
+        using var db = Create(0);
+        var first = db.Subnets().Single();
+        string[] labels = ["安远分行营业部", "安远分行营业部（1）", "安远分行营业部 (2)", "Other", ""];
+        db.Import(first, labels.Select((label, i) => row with { Address = row.Address + i, Extra = Entry.Pack(new() { ["type"] = label }) }));
+        db.Save(new(0, "B", "name", new("192.168.0.0/16")));
+        db.Save(db.Subnets().Single(s => s.Folder == "B"), row with { Extra = Entry.Pack(new() { ["type"] = labels[0] }) });
+        var path = Path.Combine(dir.FullName, "groups.xlsx");
+        AddressExport.Save(path, db, titleKey: "@type", options: new(ExcelLayout.ByValue, ["IP", "@type"], IgnoreSuffix: normalize));
+        using var file = SpreadsheetDocument.Open(path, false);
+        Assert.Empty(new OpenXmlValidator().Validate(file));
+        var book = file.WorkbookPart!;
+        var sheets = book.Workbook.Descendants<Sheet>().ToArray();
+        Assert.Equal(count, sheets.Length);
+        Assert.Contains(sheets, s => s.Name == Texts.T("NoSheetValue"));
+        var branch = sheets.Single(s => s.Name == labels[0]);
+        var part = (WorksheetPart)book.GetPartById(branch.Id!);
+        Assert.Equal(normalize ? 4 : 2, part.Worksheet.Descendants<Row>().Count() - 1);
+        Assert.Equal(6, book.WorksheetParts.Sum(p => p.Worksheet.Descendants<Row>().Count() - 1));
+        Assert.Contains(book.WorksheetParts.SelectMany(p => p.Worksheet.Descendants<Cell>()), c => c.InnerText == labels[1]);
+    }
+
+    [Fact]
     public void SheetNamesAreUniqueAndMetadataHidden()
     {
         using var db = Create(1);

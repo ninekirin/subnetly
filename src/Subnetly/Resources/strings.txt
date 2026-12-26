@@ -175,3 +175,5 @@ Downloading|Downloading and verifying update…|正在下载并校验更新…|�
 Installed|Installed. Save any edits before switching. Update shortcuts to use this version.|安装完成。切换前请保存编辑内容，并将快捷方式和默认打开方式指向新版。|安裝完成。切換前請儲存變更，並將捷徑和預設開啟方式指向新版。|安裝完成。切換前請儲存變更，並將捷徑和預設開啟方式指向新版。
 LaunchNew|Close and open new version|关闭并启动新版|關閉並啟動新版|關閉並啟動新版
 InstallFailed|Update failed. Check the network, package and destination, or download from GitHub Releases.|更新失败。请检查网络、安装包和目标目录，或前往 GitHub 发布页下载。|更新失敗。請檢查網絡、安裝套件和目標目錄，或前往 GitHub 發佈頁下載。|更新失敗。請檢查網路、安裝套件和目標目錄，或前往 GitHub 發布頁下載。
+SummarySheet|Address list|地址清单|位址清單|位址清單
+NoSheetValue|Unspecified|未填写|未填寫|未填寫
