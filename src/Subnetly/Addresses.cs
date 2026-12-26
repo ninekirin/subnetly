@@ -188,25 +188,37 @@ public partial class MainWindow
             var previous = vm.Data.Entries(s, e.Address, e.Address).FirstOrDefault() ?? new Entry(e.Address);
             if (previous != e) vm.Data.Change(() => vm.Data.Save(s, e));
             UpdateHistory();
-            inspector.Content = null;
+            bool keepOpen = inspector.Content != null && editingAddress == e.Address;
+            var editorOffset = editorScroll?.Offset ?? default;
             if (vm.Table && refreshTable != null)
             {
                 refreshTable(e.Address);
                 var used = vm.Data.Used(s);
                 footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}  ·  {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
-                return;
             }
-            ShowAddresses();
-            UpdateLayout();
-            if (center.Content is ScrollViewer scroll) scroll.Offset = offset;
+            else
+            {
+                ShowAddresses();
+                UpdateLayout();
+                if (center.Content is ScrollViewer scroll) scroll.Offset = offset;
+            }
+            if (keepOpen)
+            {
+                Inspect(s, vm.Data.Entries(s, e.Address, e.Address).FirstOrDefault() ?? new Entry(e.Address), false);
+                UpdateLayout();
+                editorScroll!.Offset = editorOffset;
+            }
         }
         catch (Exception ex) { Error(this, ex); }
     }
 
+    long editingAddress;
+    ScrollViewer? editorScroll;
     double inspectorWidth = 300;
 
     void Inspect(Subnet s, Entry e, bool focus)
     {
+        editingAddress = e.Address;
         saveEditor = null;
         var panel = Stack(Label(e.IP, 19, true), Row(Btn("Copy", () => Copy(e)), Btn("Close", () => inspector.Content = null)), Label(T(Kind(s, e))));
         var frame = new DockPanel { Width = Math.Clamp(inspectorWidth, 255, Math.Max(255, Bounds.Width * .55)) };
@@ -227,7 +239,7 @@ public partial class MainWindow
         };
         grip.PointerReleased += (_, args) => { if (args.Pointer.Captured == grip) args.Pointer.Capture(null); };
         Attach(frame, grip, Dock.Left);
-        frame.Children.Add(Box(new ScrollViewer { Content = panel }));
+        frame.Children.Add(Box(editorScroll = new ScrollViewer { Content = panel }));
         inspector.Content = frame;
         if (!s.Net.Contains(e.Address)) return;
         var host = Field(panel, "Host", e.Host);

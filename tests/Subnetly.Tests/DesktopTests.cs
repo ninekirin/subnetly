@@ -68,6 +68,12 @@ public class DesktopTests
             Assert.Equal(originalWidth + 70, editor.Width, 1);
             Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
             Press(PhysicalKey.S);
+            Assert.Contains(Controls<TextBox>(), box => box.Text == "printer");
+            Click("Release");
+            Assert.Empty(db.Entries(net, net.Net.Start + 5, net.Net.Start + 5));
+            Assert.DoesNotContain(Controls<TextBox>(), box => box.Text == "printer");
+            Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
+            Click("Save");
             Assert.True(arrows[0].IsEnabled);
             Assert.False(arrows[1].IsEnabled);
             Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!, net.Net.Start + 5, net.Net.Start + 5)).Host);
@@ -108,6 +114,7 @@ public class DesktopTests
             Click("Save");
             window.UpdateLayout();
             Assert.Same(before, Visible().DataContext);
+            Assert.Contains(Controls<Button>(), b => Equals(b.Content, Texts.T("Save")));
             table.SelectedItems.Clear();
             table.SelectedItems.Add(rows[5]);
             table.SelectedItems.Add(rows[6]);
