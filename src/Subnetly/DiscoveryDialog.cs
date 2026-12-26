@@ -19,7 +19,12 @@ public partial class MainWindow
         var info = Stack();
         var devices = Stack();
         var target = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-        var panel = Stack(adapters, info, Label(T("Target")), target);
+        var routes = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var range = new TextBox { Watermark = T("RouteHint") };
+        var panel = Stack(adapters, info, Label(T("Routes")), routes, range, Label(T("Target")), target);
+        var destination = networks[0].Net;
+        var custom = false;
+        string routing = "";
         var dialog = Dialog("Discover", panel, 700);
         var stop = new CancellationTokenSource();
         dialog.Closed += (_, _) => { stop.Cancel(); stop.Dispose(); };
@@ -33,37 +38,66 @@ public partial class MainWindow
                 var chosen = selected.Where(p => p.Box.IsChecked == true).Select(p => p.Device).ToList();
                 if (chosen.Count == 0) return;
                 var subnet = target.SelectedIndex < matches.Count ? matches[target.SelectedIndex] :
-                    new Subnet(0, T("Discover"), net.Adapter.Name, net.Net, net.Gateway, Notes: $"{T("Dns")}  {net.DnsServers}");
+                    new Subnet(0, T("Discover"), net.Adapter.Name, destination, custom ? "" : net.Gateway, Notes: custom ? "" : $"{T("Dns")}  {net.DnsServers}");
                 vm.Data.Change(() => vm.Select(vm.Data.ApplyDevices(subnet, chosen)));
                 filterText = "";
                 dialog.Close(); Build();
             }
             catch (Exception ex) { Error(dialog, ex); }
         }, true);
+        var browse = Btn("Browse", () => { });
         void SelectInterface()
         {
             selected.Clear(); devices.Children.Clear(); info.Children.Clear(); save.IsEnabled = false;
             var n = networks[adapters.SelectedIndex];
             info.Children.Add(Label($"{T("Mask")}  {Network.Ip(n.Net.Mask)}      {T("Gateway")}  {n.Gateway}"));
             info.Children.Add(new SelectableTextBlock { Text = $"{T("Dns")}  {n.DnsServers}", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-            matches = vm.Data.Subnets().Where(s => s.Net.ToString() == n.Net.ToString()).ToList();
+            custom = Value(range) != "";
+            browse.IsEnabled = false;
+            target.ItemsSource = null;
+            try { destination = custom ? new Network(Value(range)) : n.Net; }
+            catch (FormatException) { return; }
+            if (custom && (!RoutedNetworks.IsPrivate(destination) || destination.Prefix < 24)) return;
+            browse.IsEnabled = true;
+            matches = vm.Data.Subnets().Where(s => s.Net.ToString() == destination.ToString()).ToList();
             var labels = matches.Select(s => $"{s.Folder}  ·  {s.Name}  {s.Net}").ToList();
             if (!matches.Any(s => s.Folder == T("Discover"))) labels.Add(T("Add"));
             target.ItemsSource = labels;
             target.SelectedIndex = Math.Max(0, matches.FindIndex(s => s.Id == vm.Current?.Id));
         }
-        var browse = Btn("Browse", () => { });
-        browse.Click += async (_, _) =>
+        void UpdateRoutes()
+        {
+            var n = networks[adapters.SelectedIndex];
+            routes.ItemsSource = RoutedNetworks.Parse(routing, n.Adapter.Name, n.Address.ToString())
+                .Distinct().Prepend(T("Local")).ToArray();
+            routes.SelectedIndex = 0;
+        }
+        routes.SelectionChanged += (_, _) =>
+        {
+            if (routes.SelectedIndex >= 0) range.Text = routes.SelectedIndex == 0 ? "" : routes.SelectedItem?.ToString();
+        };
+        range.TextChanged += (_, _) => { if (range.IsEnabled) SelectInterface(); };
+        dialog.Opened += async (_, _) =>
         {
             var token = stop.Token;
-            adapters.IsEnabled = browse.IsEnabled = save.IsEnabled = false;
+            routing = await RoutedNetworks.Read(token);
+            if (!token.IsCancellationRequested && range.IsEnabled && Value(range) == "") UpdateRoutes();
+        };
+        browse.Click += async (_, _) =>
+        {
+            SelectInterface();
+            if (!browse.IsEnabled) return;
+            var token = stop.Token;
+            routes.IsEnabled = range.IsEnabled = adapters.IsEnabled = browse.IsEnabled = save.IsEnabled = false;
             devices.Children.Clear(); selected.Clear();
             devices.Children.Add(Label(T("Looking")));
             try
             {
-                var result = await networks[adapters.SelectedIndex].Discover(token);
+                var result = custom ? (Devices: await RoutedNetworks.Check(destination, token), Bonjour: true)
+                    : await networks[adapters.SelectedIndex].Discover(token);
                 if (token.IsCancellationRequested) return;
                 devices.Children.Clear();
+                if (result.Devices.Count == 0) devices.Children.Add(Label(T("NoHits")));
                 if (!result.Bonjour) devices.Children.Add(Label(T("BonjourOff")));
                 foreach (var device in result.Devices)
                 {
@@ -80,9 +114,10 @@ public partial class MainWindow
                 save.IsEnabled = selected.Count > 0;
             }
             catch (Exception ex) { if (!token.IsCancellationRequested) Error(dialog, ex); }
-            finally { adapters.IsEnabled = browse.IsEnabled = true; }
+            finally { routes.IsEnabled = range.IsEnabled = adapters.IsEnabled = browse.IsEnabled = true; }
         };
-        adapters.SelectionChanged += (_, _) => SelectInterface();
+        adapters.SelectionChanged += (_, _) => { UpdateRoutes(); SelectInterface(); };
+        UpdateRoutes();
         panel.Children.Add(Row(browse, save, Btn("Close", dialog.Close)));
         panel.Children.Add(Label(T("NeighborHint")));
         panel.Children.Add(new ScrollViewer { Content = devices, MaxHeight = 320 });

@@ -283,3 +283,17 @@ public class GatewayTests
         finally { dir.Delete(true); }
     }
 }
+
+public class RouteTests
+{
+    [Fact]
+    public async Task VpnRoutesAndSyntheticResponses()
+    {
+        var text = "192.168.100 10.13.13.1 UGSc utun3\n10.111.241.0/24 dev utun3\n10.0.0.0/8 dev eth0";
+        Assert.Equal(new[] { "192.168.100.0/24", "10.111.241.0/24" }, RoutedNetworks.Parse(text, "utun3", "10.13.13.1"));
+        var devices = await RoutedNetworks.Check(new("192.168.100.0/24"), default,
+            (ip, _) => Task.FromResult(ip.ToString() == "192.168.100.2"));
+        Assert.Equal("192.168.100.2", Assert.Single(devices).Entry.IP);
+        await Assert.ThrowsAsync<FormatException>(() => RoutedNetworks.Check(new("0.0.0.0/0"), default));
+    }
+}

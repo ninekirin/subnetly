@@ -127,7 +127,7 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
 
     internal static async Task<Device[]> CheckKnown(Dictionary<long, Device> devices, string gateway, Network network,
         Func<IPAddress, CancellationToken, Task<bool>> responds, Func<CancellationToken, Task<string>> readCache,
-        CancellationToken token, bool lookupNames = true)
+        CancellationToken token, bool lookupNames = true, bool onlyResponders = false)
     {
         if (gateway.Length > 0 && network.Contains(Network.Parse(gateway)))
         {
@@ -146,6 +146,7 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
             }
             catch (Exception) when (!ct.IsCancellationRequested) { }
             result[i] = device;
+            if (onlyResponders && device.Source != "Active") return;
             if (!lookupNames || device.Entry.Host.Length > 0) return;
             try
             {

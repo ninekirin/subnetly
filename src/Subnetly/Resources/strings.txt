@@ -133,3 +133,5 @@ SheetTitle|Worksheet name source|工作表名称来源|工作表名稱來源|工
 SheetHint|Address columns use the first nonblank value per subnet.|地址列取每个子网的首个非空值。|位址欄採用每個子網的首個非空值。|位址欄採用每個子網路的第一個非空值。
 GlobalFind|Find across subnets|全局查找|全域搜尋|全域搜尋
 NoHits|No matching addresses|未找到匹配地址|找不到相符位址|找不到相符位址
+Routes|System routes or custom private CIDR (/24–/32)|系统路由或自定义私有网段（/24–/32）|系統路由或自訂私人網段（/24–/32）|系統路由或自訂私有網段（/24–/32）
+RouteHint|Blank for local discovery. Custom CIDR uses system routing and Ping.|留空探测本机网络，填写 CIDR 后按系统路由 Ping。|留空探索本機網絡，輸入 CIDR 後按系統路由 Ping。|留空探索本機網路，輸入 CIDR 後依系統路由 Ping。
