@@ -218,6 +218,8 @@ public partial class MainWindow
         {
             if (vm.Table) vm.Page = 0;
             vm.HideAvailable = hide.IsChecked == true;
+            vm.Data.View.HideAvailable = vm.HideAvailable;
+            SaveViewPreferences();
             if (vm.HideAvailable && vm.Filter == State.Available)
             {
                 filter.SelectedIndex = 0;

@@ -27,14 +27,19 @@ public partial class MainWindow
         }
     }
 
-    readonly Dictionary<string, double> widths = [];
-    readonly HashSet<string> pinned = ["standard:IP"];
+    void SaveViewPreferences()
+    {
+        try { vm.Data.SaveView(); }
+        catch (Exception ex) { Error(this, ex); }
+    }
     static readonly string[] standardColumns = ["IP", "Mac", "Host", "Status", "Port", "Description"];
     Action<long>? refreshTable;
 
     Control BuildTable(Subnet subnet, ContentControl columnFilters)
     {
         var fields = vm.Data.Parameters();
+        var widths = vm.Data.View.Widths;
+        var pinned = vm.Data.View.Pinned;
         string[] titles = [T("IP"), T("Mac"), T("Host"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)];
         var table = new DataGrid
         {
@@ -65,6 +70,7 @@ public partial class MainWindow
             pin.Click += (_, _) =>
             {
                 if (!pinned.Remove(key)) pinned.Add(key);
+                SaveViewPreferences();
                 table.FrozenColumnCount = 0;
                 var ordered = keys.OrderByDescending(pinned.Contains).Select(k => columnsByKey[k]).ToArray();
                 for (int columnIndex = 0; columnIndex < ordered.Length; columnIndex++) ordered[columnIndex].DisplayIndex = columnIndex;
@@ -79,13 +85,16 @@ public partial class MainWindow
                 Binding = new Binding($"Cells[{i}]") { Mode = BindingMode.OneWay },
                 CanUserSort = false
             };
-            col.PropertyChanged += (_, e) => { if (e.Property.Name == "Width" && col.Width.Value >= 65) widths[key] = col.Width.Value; };
             columnsByKey.Add(key, col);
             table.Columns.Add(col);
         }
         table.FrozenColumnCount = keys.Count(pinned.Contains);
         var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
-        EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]]);
+        EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]], col =>
+        {
+            widths[keys[indices[col]]] = col.Width.Value;
+            SaveViewPreferences();
+        });
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 2, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();

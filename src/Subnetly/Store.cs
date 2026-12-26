@@ -17,6 +17,13 @@ public record Entry(long Address, State Status = State.Available, string Host = 
 
 public record Parameter(string Name, string[] Options);
 
+internal sealed class TablePreferences
+{
+    public Dictionary<string, double> Widths { get; init; } = [];
+    public HashSet<string> Pinned { get; init; } = ["standard:IP"];
+    public bool HideAvailable { get; set; }
+}
+
 public sealed class FileVersionException(long version) : IOException
 {
     public long Version { get; } = version;
@@ -26,6 +33,10 @@ public sealed partial class Store : IDisposable
 {
     private readonly SqliteConnection db;
     public string Path { get; }
+
+    internal TablePreferences View { get; } = new();
+
+    internal void SaveView() => Execute("INSERT OR REPLACE INTO view_settings VALUES(1,@p0)", JsonSerializer.Serialize(View));
 
     public const int FormatVersion = 2;
 
@@ -80,6 +91,12 @@ public sealed partial class Store : IDisposable
             }
             _ = Subnets();
             _ = Scalar("SELECT count(*) FROM entries WHERE 0");
+            using var settings = Command("SELECT settings FROM view_settings WHERE id=1");
+            if (settings.ExecuteScalar() is string json)
+            {
+                var view = JsonSerializer.Deserialize<TablePreferences>(json);
+                if (view is { Widths: not null, Pinned: not null }) View = view;
+            }
         }
         catch { Dispose(); throw; }
     }

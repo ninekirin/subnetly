@@ -53,6 +53,7 @@ public sealed partial class Store
         source[^1].Dispose();
         source.RemoveAt(source.Count - 1);
         (forward ? undo : redo).Add(current);
+        SaveView();
         revision = Scalar("PRAGMA data_version");
     }
 }

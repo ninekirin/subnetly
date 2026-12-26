@@ -8,6 +8,29 @@ public class StoreTests : IDisposable
     public void Dispose() => Directory.Delete(dir, true);
 
     [Fact]
+    public void TableSettingsBelongToTheFileAndSurviveUndo()
+    {
+        using (var db = new Store(FileName, true))
+        {
+            db.Change(() => db.Save(subnet));
+            db.View.Widths["standard:Host"] = 201;
+            db.View.Pinned.Clear();
+            db.View.Pinned.Add("custom:Type");
+            db.View.HideAvailable = true;
+            db.SaveView();
+            db.Step(false);
+        }
+        using var reopened = new Workspace(new Store(FileName));
+        Assert.True(reopened.HideAvailable);
+        Assert.Equal(201, reopened.Data.View.Widths["standard:Host"]);
+        Assert.Equal("custom:Type", Assert.Single(reopened.Data.View.Pinned));
+        using var other = new Workspace(new Store(FileName + ".other", true));
+        Assert.False(other.HideAvailable);
+        Assert.Empty(other.Data.View.Widths);
+        Assert.Equal("standard:IP", Assert.Single(other.Data.View.Pinned));
+    }
+
+    [Fact]
     public void GroupsAndSparseBackup()
     {
         using var db = new Store(FileName, true);

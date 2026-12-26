@@ -62,6 +62,7 @@ public partial class Workspace : ObservableObject, IDisposable
     public Workspace(Store store)
     {
         active = store;
+        HideAvailable = store.View.HideAvailable;
         Select(store.Subnets().FirstOrDefault());
     }
 
@@ -91,6 +92,7 @@ public partial class Workspace : ObservableObject, IDisposable
         var first = db.Subnets().FirstOrDefault();
         active?.Dispose();
         active = db; shownPath = db.Path;
+        HideAvailable = db.View.HideAvailable;
         Options = Options with { FileName = db.Path, Closed = false };
         Select(first);
         Options.Save();

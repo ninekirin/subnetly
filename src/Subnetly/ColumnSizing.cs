@@ -8,7 +8,7 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    static void EnableSizing(DataGrid table, Func<object, DataGridColumn, string> value)
+    static void EnableSizing(DataGrid table, Func<object, DataGridColumn, string> value, Action<DataGridColumn>? resized = null)
     {
         DataGridColumn? Divider(PointerEventArgs e)
         {
@@ -54,6 +54,7 @@ public partial class MainWindow
                 foreach (var row in table.ItemsSource.Cast<object>())
                     required = Math.Max(required, Measure(value(row, col)) + padding);
                 col.Width = new DataGridLength(Math.Clamp(Math.Ceiling(required), col.MinWidth, 900));
+                resized?.Invoke(col);
                 return;
             }
             moving = col;
@@ -76,6 +77,12 @@ public partial class MainWindow
             e.Handled = true;
             e.Pointer.Capture(null);
         }, RoutingStrategies.Tunnel);
-        table.PointerCaptureLost += (_, _) => { moving = null; table.Cursor = null; };
+        table.PointerCaptureLost += (_, _) =>
+        {
+            var column = moving;
+            moving = null;
+            table.Cursor = null;
+            if (column != null && Math.Abs(column.Width.Value - width) > .01) resized?.Invoke(column);
+        };
     }
 }
