@@ -21,6 +21,46 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void DarwinRouteMessagesRespectInterfaceAndVariableLengthFields()
+    {
+        var bytes = new byte[128];
+        bytes[0] = 128;
+        bytes[2] = 5;
+        bytes[12] = 3;
+        new byte[] { 16, 2, 0, 0, 10, 0, 0, 1 }.CopyTo(bytes, 92);
+        new byte[] { 20, 18, 7, 0, 6, 3, 6, 0, 101, 110, 48, 0, 1, 2, 3, 4, 5 }.CopyTo(bytes, 108);
+        var wrong = bytes.ToArray();
+        wrong[110] = 4;
+        var rows = LocalNetwork.Neighbors(MacArp.Parse([.. wrong, .. bytes], 7), new("10.0.0.0/24"));
+        var entry = Assert.Single(rows);
+        Assert.Equal("10.0.0.1", entry.IP);
+        Assert.Equal("00:01:02:03:04:05", entry.Mac);
+        Assert.Empty(MacArp.Parse(bytes.AsSpan(0, 127), 7));
+        bytes[113] = 20;
+        Assert.Empty(MacArp.Parse(bytes, 7));
+        bytes[0] = 0;
+        Assert.Empty(MacArp.Parse(bytes, 7));
+    }
+
+    [Fact]
+    public async Task RedactedCacheReportsMissingMacAndRetriesKeepEarlierResults()
+    {
+        var net = new Network("10.0.0.0/24");
+        var link = new LocalNetwork(new Adapter(), IPAddress.Parse("10.0.0.5"), net, "", "");
+        var hidden = "? (10.0.0.1) at 2:0:0:0:0:0 on en0";
+        int failures = 0, reads = 0;
+        var empty = await LocalNetwork.BatchMacs([link], link, [net.First], default,
+            () => failures++, (_, _) => Task.FromResult(hidden));
+        Assert.Empty(empty);
+        Assert.Equal(1, failures);
+        var rows = await LocalNetwork.BatchMacs([link], link, [net.First, net.First + 1], default,
+            () => failures++, (_, _) => Task.FromResult(++reads == 1
+                ? "? (10.0.0.1) at 0:1:2:3:4:5 on en0" : hidden));
+        Assert.Equal("00:01:02:03:04:05", Assert.Single(rows).Value);
+        Assert.Equal(1, failures);
+    }
+
+    [Fact]
     public async Task LocalInventoryChecksEveryHostBeforeReadingArp()
     {
         var reports = new Reports();

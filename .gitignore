@@ -17,3 +17,6 @@ Thumbs.db
 *~
 *.swp
 settings.json
+*.provisionprofile
+*.mobileprovision
+*.p12

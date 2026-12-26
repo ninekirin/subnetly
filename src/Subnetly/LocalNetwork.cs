@@ -46,18 +46,27 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         }
     }
 
-    // Read only the selected interface's IPv4 neighbor cache.
-    public static IEnumerable<Entry> Neighbors(string text, Network net)
+    static bool UsableMac(string mac) => mac.Length == 17 && mac is not ("00:00:00:00:00:00" or "02:00:00:00:00:00")
+        && (Convert.ToByte(mac[..2], 16) & 1) == 0;
+
+    string OwnMac()
+    {
+        var mac = MacAddress.Normalize(Adapter.GetPhysicalAddress().ToString());
+        return UsableMac(mac) ? mac : "";
+    }
+
+    public static IEnumerable<Entry> Neighbors(string text, Network net, string? adapter = null)
     {
         foreach (string line in text.Split('\n'))
         {
-            var match = Regex.Match(line, @"(?<ip>\d{1,3}(?:\.\d{1,3}){3})\)?\s+(?:at\s+)?(?<mac>[a-fA-F0-9]{1,2}(?:[:-][a-fA-F0-9]{1,2}){5})(?:\s|$)");
+            var match = Regex.Match(line, @"(?:^|\s|\()(?<ip>\d{1,3}(?:\.\d{1,3}){3})\)?\s+(?:at\s+)?(?<mac>[a-fA-F0-9]{1,2}(?:[:-][a-fA-F0-9]{1,2}){5})(?=\s|$)(?:\s+on\s+(?<nic>\S+))?");
             if (!match.Success) continue;
+            if (adapter != null && match.Groups["nic"].Value != adapter) continue;
             long ip;
             try { ip = Network.Parse(match.Groups["ip"].Value); } catch (FormatException) { continue; }
             if (!net.Contains(ip)) continue;
             var mac = string.Join(":", match.Groups["mac"].Value.Split(':', '-').Select(b => b.PadLeft(2, '0').ToUpperInvariant()));
-            if (mac is "FF:FF:FF:FF:FF:FF" or "00:00:00:00:00:00") continue;
+            if (!UsableMac(mac)) continue;
             yield return new(ip, State.Assigned, Mac: mac);
         }
     }
@@ -73,6 +82,8 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         var info = new ProcessStartInfo { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
         if (OperatingSystem.IsMacOS())
         {
+            var snapshot = MacArp.Read(Adapter.Name);
+            if (snapshot.Length > 0) return snapshot;
             info.FileName = "/usr/sbin/arp";
             foreach (var arg in new[] { "-n", "-i", Adapter.Name, "-a" }) info.ArgumentList.Add(arg);
         }
@@ -93,7 +104,7 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
     static async Task<Entry[]> ReadNeighbors(Network net, Func<CancellationToken, Task<string>> read,
         HashSet<long> expected, CancellationToken token, Action? unavailable)
     {
-        Entry[] rows = [];
+        var rows = new Dictionary<long, Entry>();
         bool readOnce = false;
         for (int attempt = 0; attempt < 2; attempt++)
         {
@@ -102,35 +113,35 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
             {
                 var text = await read(token);
                 token.ThrowIfCancellationRequested();
-                rows = Neighbors(text, net).ToArray();
+                foreach (var row in Neighbors(text, net)) rows[row.Address] = row;
                 readOnce = true;
-                if (expected.IsSubsetOf(rows.Select(r => r.Address))) break;
+                if (expected.IsSubsetOf(rows.Keys)) break;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
         }
-        if (!readOnce) unavailable?.Invoke();
-        return rows;
+        if (!readOnce || expected.Count > 0 && !expected.Overlaps(rows.Keys)) unavailable?.Invoke();
+        return rows.Values.ToArray();
+    }
+
+    // Prefer the selected link for overlapping subnets. Never substitute the next hop.
+    internal static LocalNetwork? InterfaceFor(LocalNetwork[] networks, LocalNetwork selected, long ip)
+    {
+        if (selected.Net.Contains(ip)) return selected;
+        var links = networks.Where(n => n.Net.Contains(ip)).DistinctBy(n => n.Adapter.Name).Take(2).ToArray();
+        return links.Length == 1 ? links[0] : null;
     }
 
     internal static async Task<Dictionary<long, string>> BatchMacs(LocalNetwork[] networks, LocalNetwork selected,
         IEnumerable<long> replies, CancellationToken token, Action unavailable,
         Func<LocalNetwork, CancellationToken, Task<string>>? read = null)
     {
-        // Prefer the selected link for overlapping subnets. Never substitute the next hop.
-        LocalNetwork? InterfaceFor(long ip)
-        {
-            if (selected.Net.Contains(ip)) return selected;
-            var links = networks.Where(n => n.Net.Contains(ip)).DistinctBy(n => n.Adapter.Name).Take(2).ToArray();
-            return links.Length == 1 ? links[0] : null;
-        }
         var found = new Dictionary<long, string>();
-        foreach (var group in replies.GroupBy(InterfaceFor))
+        foreach (var group in replies.GroupBy(ip => InterfaceFor(networks, selected, ip)))
         {
             if (group.Key is not { } link) continue;
             var ips = group.ToHashSet();
             long own = Network.Parse(link.Address.ToString());
-            if (ips.Remove(own))
-                found[own] = MacAddress.Normalize(link.Adapter.GetPhysicalAddress().ToString());
+            if (ips.Remove(own) && link.OwnMac() is { Length: > 0 } mac) found[own] = mac;
             if (ips.Count == 0) continue;
             var rows = await ReadNeighbors(link.Net, ct => read == null ? link.Cache(ct) : read(link, ct),
                 ips, token, unavailable);
@@ -147,7 +158,7 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         var devices = new Dictionary<long, Device>();
         long own = Network.Parse(Address.ToString());
         if (range.Contains(own))
-            devices[own] = new(new(own, State.Assigned, Dns.GetHostName(), MacAddress.Normalize(Adapter.GetPhysicalAddress().ToString())), "Local");
+            devices[own] = new(new(own, State.Assigned, Dns.GetHostName(), OwnMac()), "Local");
         bool bonjour = true;
         try
         {

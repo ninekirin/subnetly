@@ -142,7 +142,9 @@ dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artif
 | win-arm64、win-x64 | Subnetly.exe |
 | linux-arm64、linux-x64 | ./Subnetly |
 
-复制完整目标目录，无需额外安装 .NET Runtime。在 macOS 构建时脚本使用本地 ad hoc 签名，公开分发前另行完成 Developer ID 签名与公证。
+复制完整目标目录，无需额外安装 .NET Runtime。在 macOS 上默认使用本地 ad hoc 签名，公开分发前另行完成 Developer ID 签名与公证。
+
+macOS 27 的应用可能读到空的 IPv4 ARP 表。要为应用启用 [Network Topology Observation](https://developer.apple.com/forums/thread/841958)，在 Apple 开发者账户为 `com.kirin.subnetly` 配置对应的描述文件。运行 `scripts/publish.sh` 前将 `SUBNETLY_MAC_SIGN_IDENTITY` 设为本机签名证书名称，将 `SUBNETLY_MAC_PROFILE` 设为匹配的 `.provisionprofile` 绝对路径。脚本会核对应用标识和权限，将描述文件嵌入包内并给主程序签名。
 
 发布脚本按项目版本生成目录。所有指定平台构建通过后，脚本替换对应平台的旧产物并清理以前由该脚本生成的同平台版本。请将数据文件保存在发布目录之外。
 

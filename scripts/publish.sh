@@ -45,8 +45,7 @@ for rid do
     esac
     if [ "$(uname)" = Darwin ]; then
         case "$rid" in osx-*)
-            codesign --force --deep --sign - "$stage/$rid/Subnetly.app"
-            codesign --verify --deep --strict "$stage/$rid/Subnetly.app";;
+            scripts/sign-macos.sh "$stage/$rid/Subnetly.app";;
         esac
     fi
     touch "$stage/$rid/.release-subnetly"
