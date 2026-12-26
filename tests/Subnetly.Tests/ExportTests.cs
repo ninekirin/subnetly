@@ -61,3 +61,33 @@ public class ExportTests : IDisposable
         Assert.Equal(2, dir.GetFiles().Length);
     }
 }
+
+public class ExternalSheetTests
+{
+    [Fact]
+    public void EquipmentIpUsesMostFrequentNonemptyNameAndSkipsPlaceholders()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "devices.xlsx");
+            using (var file = SpreadsheetDocument.Create(path, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
+            {
+                var book = file.AddWorkbookPart();
+                var sheet = book.AddNewPart<WorksheetPart>();
+                var data = new SheetData();
+                sheet.Worksheet = new Worksheet(data);
+                book.Workbook = new Workbook(new Sheets(new Sheet { Name = "Test", SheetId = 1U, Id = book.GetIdOfPart(sheet) }));
+                foreach (var (ip, name) in new[] { ("Equipment IP", "Network Switch"), ("10.1.2.1", "A"), ("10.1.2.2", "B"), ("10.1.2.3", "B"), ("10.1.2.xx", "C") })
+                {
+                    data.Append(new Row(new[] { ip, name }.Select(s => new Cell(new InlineString(new Text(s))) { DataType = CellValues.InlineString })));
+                }
+            }
+            var plan = WorkbookImport.Read(path, nameColumn: "Network Switch");
+            Assert.Equal(3, plan.Count);
+            Assert.Equal(1, plan.Skipped);
+            Assert.Equal("B", Assert.Single(plan.Blocks).Subnet.Name);
+        }
+        finally { dir.Delete(true); }
+    }
+}

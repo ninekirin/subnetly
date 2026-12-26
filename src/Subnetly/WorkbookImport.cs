@@ -14,12 +14,14 @@ public sealed class WorkbookImport
     readonly HashSet<string> nativeFields = [];
     public IEnumerable<Block> Blocks => blocks.Values;
     public IEnumerable<Parameter> Fields => fields.Values;
+    public HashSet<string> NameColumns { get; } = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<Entry, string> names = new(ReferenceEqualityComparer.Instance);
     public int Skipped { get; private set; }
     public int Duplicates { get; private set; }
     public bool Inferred { get; private set; }
     public int Count => Blocks.Sum(b => b.Entries.Count);
 
-    public static WorkbookImport Read(string path, int prefix = -1)
+    public static WorkbookImport Read(string path, int prefix = -1, string? nameColumn = null)
     {
         if (prefix is < -1 or > 32) throw new FormatException();
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -43,10 +45,18 @@ public sealed class WorkbookImport
             {
                 case AddressExport.Signature: plan.ReadBlock(first, Remaining()); break;
                 case AddressExport.FieldSignature: plan.ReadOptions(Remaining()); break;
-                default: plan.Infer(reader.Name, Remaining().Prepend(first), prefix); break;
+                default: plan.Infer(reader.Name, Remaining().Prepend(first), prefix, nameColumn); break;
             }
         } while (reader.NextResult());
         if (plan.blocks.Count == 0 || plan.nativeFields.Any(f => !plan.fields.ContainsKey(f))) throw new FormatException();
+        foreach (var (key, block) in plan.blocks.ToArray())
+        {
+            var name = block.Entries.Select(e => plan.names.GetValueOrDefault(e))
+                .Where(v => !string.IsNullOrWhiteSpace(v)).GroupBy(v => v)
+                .OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+            if (name != null) plan.blocks[key] = block with { Subnet = block.Subnet with { Name = name } };
+        }
+        plan.names.Clear();
         return plan;
     }
 
@@ -106,7 +116,7 @@ public sealed class WorkbookImport
     }
 
     static string Key(string s) => Regex.Replace(s.ToLowerInvariant(), @"[\s_\-（）()＊*]", "");
-    static readonly string[] IpNames = ["绑定ip", "綁定ip", "例外设备ip", "例外設備ip", "ip地址", "ip位址", "ipv4地址", "ipaddress", "ipv4address", "ipv4", "ip", "设备ip", "設備ip", "管理ip地址", "网络设备管理ip地址"];
+    static readonly string[] IpNames = ["绑定ip", "綁定ip", "例外设备ip", "例外設備ip", "ip地址", "ip位址", "ipv4地址", "equipmentip", "deviceip", "hostip", "ipaddress", "ipv4address", "ipv4", "ip", "设备ip", "設備ip", "管理ip地址", "网络设备管理ip地址"];
     static int Match(string[] cols, params string[] aliases)
     {
         foreach (var name in aliases)
@@ -117,7 +127,7 @@ public sealed class WorkbookImport
         return -1;
     }
 
-    void Infer(string sheet, IEnumerable<string[]> rows, int prefix)
+    void Infer(string sheet, IEnumerable<string[]> rows, int prefix, string? nameColumn)
     {
         if (sheet.EndsWith("清单") || sheet.EndsWith("清單"))
         {
@@ -128,6 +138,7 @@ public sealed class WorkbookImport
         }
         List<(string Group, Entry Item)> automatic = [];
         string[]? header = null;
+        int naming = -1;
         int ip = -1, mac = -1, host = -1, port = -1, note = -1, status = -1, cidr = -1;
         Dictionary<int, string> extras = [];
         foreach (var row in rows)
@@ -138,6 +149,9 @@ public sealed class WorkbookImport
                 ip = Match(cols, IpNames);
                 if (ip < 0) continue;
                 header = row;
+                foreach (var title in row.Select(v => v.Trim()).Where(v => v.Length > 0))
+                    NameColumns.Add(title);
+                naming = Array.FindIndex(row, v => v.Trim().Equals(nameColumn, StringComparison.OrdinalIgnoreCase));
                 host = Match(cols, "hostname", "计算机名", "主机名", "主機名稱", "设备名称", "電腦名稱", "设备名", "host", "name");
                 mac = Match(cols, "绑定mac", "綁定mac", "mac地址", "mac位址", "macaddress", "mac", "物理地址");
                 port = Match(cols, "交换机端口", "交換器連接埠", "端口", "switchport", "port", "接口");
@@ -175,6 +189,7 @@ public sealed class WorkbookImport
                     values[name] = At(row, status);
                 }
                 var entry = new Entry(address, Status(At(row, status), false), At(row, host), MacAddress.Normalize(At(row, mac)), At(row, note), At(row, port), Entry.Pack(values));
+                if (naming >= 0) names[entry] = At(row, naming).Trim();
                 if (mask == "" && prefix == -1) automatic.Add((group, entry));
                 else Add(group, net, entry);
             }
