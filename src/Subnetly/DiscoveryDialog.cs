@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using static Subnetly.Texts;
 namespace Subnetly;
 
@@ -26,7 +27,18 @@ public partial class MainWindow
         return ranges;
     }
 
-    internal void ShowDiscovery(LocalNetwork[] networks, Func<CancellationToken, Task<string>> readRoutes)
+    sealed class DiscoveryProgress(Action<PingProgress> update) : IProgress<PingProgress>
+    {
+        public PingProgress Latest { get; private set; }
+        public void Report(PingProgress progress)
+        {
+            Latest = progress;
+            Dispatcher.UIThread.Post(() => update(progress));
+        }
+    }
+
+    internal void ShowDiscovery(LocalNetwork[] networks, Func<CancellationToken, Task<string>> readRoutes,
+        Func<Network, CancellationToken, IProgress<PingProgress>, Task<(List<Device> Devices, bool Bonjour)>>? localDiscovery = null)
     {
         var adapters = new ComboBox
         {
@@ -72,8 +84,10 @@ public partial class MainWindow
                 var chosen = selected.Where(p => p.Box.IsChecked == true).Select(p => p.Device).ToList();
                 if (chosen.Count == 0) return;
                 if (target.SelectedIndex < 0) return;
+                var gateway = !remote && net.Gateway.Length > 0 && destination.Contains(Network.Parse(net.Gateway))
+                    ? net.Gateway : "";
                 var subnet = target.SelectedIndex < matches.Count ? matches[target.SelectedIndex] :
-                    new Subnet(0, T("Discover"), net.Adapter.Name, destination, remote ? "" : net.Gateway, Notes: remote ? "" : $"{T("Dns")}  {net.DnsServers}");
+                    new Subnet(0, T("Discover"), net.Adapter.Name, destination, gateway, Notes: remote ? "" : $"{T("Dns")}  {net.DnsServers}");
                 vm.Data.Change(() => vm.Select(vm.Data.ApplyDevices(subnet, chosen)));
                 filterText = "";
                 dialog.Close(); Build();
@@ -81,7 +95,13 @@ public partial class MainWindow
             catch (Exception ex) { Error(dialog, ex); }
         }, true);
         var browse = Btn("Browse", () => { });
-        var ping = Btn("Ping", () => { });
+        CancellationTokenSource? current = null;
+        var cancel = Btn("Cancel", () => current?.Cancel());
+        cancel.IsVisible = false;
+        var status = Label("");
+        var progress = new ProgressBar { Minimum = 0, Maximum = 1, Height = 5 };
+        var feedback = Stack(status, progress);
+        feedback.IsVisible = false;
         void SelectRange()
         {
             if (routes.SelectedIndex < 0 || adapters.SelectedIndex < 0) return;
@@ -92,8 +112,8 @@ public partial class MainWindow
             var n = networks[adapters.SelectedIndex];
             remote = routes.SelectedIndex != 0;
             range.IsVisible = routes.SelectedIndex == routes.ItemCount - 1;
-            browse.IsVisible = destinationPanel.IsVisible = save.IsVisible = false;
-            ping.IsEnabled = false;
+            feedback.IsVisible = destinationPanel.IsVisible = save.IsVisible = false;
+            browse.IsEnabled = false;
             try
             {
                 ranges = range.IsVisible ? CustomRanges(Value(range)) :
@@ -104,12 +124,14 @@ public partial class MainWindow
                 notice.Text = T(Value(range) == "" ? "CustomHint" : "InvalidRoutes");
                 return;
             }
-            ping.IsEnabled = true;
+            browse.IsEnabled = true;
             destination = ranges[0];
-            var single = ranges.Length == 1 && (!remote || destination.Prefix >= 24);
-            notice.Text = T(single ? "PingScope" : "MultipleScope");
+            var fullRange = RoutedNetworks.SupportsInventory(destination);
+            var single = ranges.Length == 1 && (!remote || fullRange);
+            if (single && n.Net.Contains(destination.First) && n.Net.Contains(destination.Last)) remote = false;
+            notice.Text = T(!single ? "MultipleScope" : !fullRange ? "KnownScope" : remote ? "RemoteScope" : "PingScope");
             if (!single) return;
-            browse.IsVisible = destinationPanel.IsVisible = save.IsVisible = true;
+            destinationPanel.IsVisible = save.IsVisible = true;
             matches = vm.Data.Subnets().Where(s => s.Net.ToString() == destination.ToString()).ToList();
             var labels = matches.Select(s => $"{s.Folder}    {s.Name}  {s.Net}").ToList();
             if (!matches.Any(s => s.Folder == T("Discover"))) labels.Add(T("Add"));
@@ -136,75 +158,127 @@ public partial class MainWindow
         {
             var token = stop.Token;
             routing = await readRoutes(token);
-            if (!token.IsCancellationRequested && range.IsEnabled) UpdateRoutes(true);
+            if (!token.IsCancellationRequested && !feedback.IsVisible) UpdateRoutes(true);
         };
-        void Enable(bool enabled) =>
-            routes.IsEnabled = range.IsEnabled = adapters.IsEnabled = browse.IsEnabled = ping.IsEnabled = enabled;
-        ping.Click += async (_, _) =>
+        void Enable(bool enabled)
         {
-            var token = stop.Token;
-            Enable(false);
-            selected.Clear();
-            save.IsEnabled = false;
-            devices.Children.Clear();
-            var status = Label(T("Looking"));
-            devices.Children.Add(status);
-            try
+            routes.IsEnabled = range.IsEnabled = adapters.IsEnabled = target.IsEnabled = enabled;
+            browse.IsVisible = enabled;
+            cancel.IsVisible = !enabled;
+        }
+        async Task CheckRegistered(CancellationToken token)
+        {
+            int total = 0, up = 0;
+            await foreach (var replies in vm.Data.CheckRegistered(vm.Data.Subnets(), ranges, Echo, token))
             {
-                int total = 0, up = 0;
-                var gateway = remote ? "" : networks[adapters.SelectedIndex].Gateway;
-                await foreach (var replies in vm.Data.CheckRegistered(vm.Data.Subnets(), ranges, Echo, token, gateway))
+                foreach (var (entry, replied) in replies)
                 {
-                    foreach (var (entry, replied) in replies)
-                    {
-                        total++;
-                        if (replied) up++;
-                        devices.Children.Add(Label($"{entry.IP}     {T(replied ? "Online" : "NoReply")}     {entry.Host}"));
-                    }
-                    status.Text = string.Format(T("PingResult"), up, total);
+                    total++;
+                    if (replied) up++;
+                    devices.Children.Add(Label($"{entry.IP}     {T(replied ? "Online" : "NoReply")}     {entry.Host}"));
                 }
-                if (total == 0) status.Text = T("NoRegistered");
+                status.Text = string.Format(T("PingResult"), up, total);
             }
-            catch (Exception ex) { if (!token.IsCancellationRequested) Error(dialog, ex); }
-            finally { Enable(true); }
-        };
+            if (total == 0) status.Text = T("NoRegistered");
+            progress.IsVisible = false;
+        }
+        static Grid DeviceRow(bool header, params string[] values)
+        {
+            var row = new Grid { ColumnDefinitions = new("120,154,*,130"), ColumnSpacing = 8 };
+            foreach (var value in values)
+            {
+                var cell = Label(value, 13, header);
+                Grid.SetColumn(cell, row.Children.Count);
+                row.Children.Add(cell);
+            }
+            return row;
+        }
+        void UpdateSave() => save.IsEnabled = selected.Any(p => p.Box.IsChecked == true);
+        void ShowDevice(Device device)
+        {
+            var e = device.Entry;
+            var router = !remote && e.IP == networks[adapters.SelectedIndex].Gateway && device.Source != "Gateway" ? T("Gateway") : "";
+            var check = new CheckBox
+            {
+                Content = DeviceRow(false, e.IP, e.Mac, e.Host, $"{router}  {T(device.Source)}".Trim()),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                IsChecked = device.Source is "Active" or "Bonjour" or "Local"
+            };
+            var hint = string.Join("\n", new[] { e.Host, MacVendor.Lookup(e.Mac), device.Service }.Where(t => t != ""));
+            if (hint.Length > 0) ToolTip.SetTip(check, hint);
+            check.IsCheckedChanged += (_, _) => UpdateSave();
+            selected.Add((check, device));
+            devices.Children.Add(check);
+        }
         browse.Click += async (_, _) =>
         {
-            SelectRange();
-            if (!browse.IsEnabled || !browse.IsVisible) return;
-            var token = stop.Token;
+            if (current != null || !browse.IsEnabled) return;
+            using var request = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+            current = request;
+            var token = request.Token;
             Enable(false);
-            devices.Children.Clear(); selected.Clear();
-            devices.Children.Add(Label(T("Looking")));
+            save.IsEnabled = false;
+            devices.Children.Clear();
+            selected.Clear();
+            status.Text = T("Looking");
+            progress.Value = 0;
+            feedback.IsVisible = progress.IsVisible = progress.IsIndeterminate = true;
+            void UpdateProgress(PingProgress p, bool done = false)
+            {
+                if (current != request || token.IsCancellationRequested) return;
+                progress.IsIndeterminate = false;
+                progress.Maximum = Math.Max(1, p.Total);
+                progress.Value = p.Completed;
+                status.Text = string.Format(T("PingProgress"), p.Completed, p.Total, p.Replied);
+                if (!done && p.Completed == p.Total) status.Text += $"    {T("Resolving")}";
+            }
+            var reporter = new DiscoveryProgress(p => UpdateProgress(p));
             try
             {
-                var result = remote ? (Devices: await RoutedNetworks.Check(destination, token), Bonjour: true)
-                    : await networks[adapters.SelectedIndex].Discover(token);
-                if (token.IsCancellationRequested) return;
-                devices.Children.Clear();
+                if (!destinationPanel.IsVisible)
+                {
+                    await CheckRegistered(token);
+                    return;
+                }
+                var local = networks[adapters.SelectedIndex];
+                IEnumerable<long> Registered() => vm.Data.Registered(vm.Data.Subnets(), ranges, token).Select(e => e.Address);
+                var result = remote ? (Devices: await RoutedNetworks.Check(destination, token, progress: reporter), Bonjour: true)
+                    : localDiscovery != null ? await localDiscovery(destination, token, reporter)
+                    : await local.Discover(token, reporter, destination, RoutedNetworks.SupportsInventory(destination) ? [] : Registered());
+                token.ThrowIfCancellationRequested();
+                UpdateProgress(reporter.Latest, true);
                 if (result.Devices.Count == 0) devices.Children.Add(Label(T("NoHits")));
                 if (!result.Bonjour) devices.Children.Add(Label(T("BonjourOff")));
-                foreach (var device in result.Devices)
+                if (result.Devices.Count > 0)
                 {
-                    var e = device.Entry;
-                    var router = e.IP == networks[adapters.SelectedIndex].Gateway && device.Source != "Gateway" ? T("Gateway") : "";
-                    var check = new CheckBox
-                    {
-                        Content = Label($"{e.IP}     {e.Mac}     {e.Host}    {router}  {T(device.Source)}"),
-                        IsChecked = device.Source is "Active" or "Bonjour" or "Local"
-                    };
-                    var hint = string.Join("\n", new[] { MacVendor.Lookup(e.Mac), device.Service }.Where(t => t != ""));
-                    if (hint.Length > 0) ToolTip.SetTip(check, hint);
-                    selected.Add((check, device)); devices.Children.Add(check);
+                    var header = DeviceRow(true, T("IP"), T("Mac"), T("Host"), T("Status"));
+                    header.Margin = new(28, 4, 0, 0);
+                    devices.Children.Add(header);
                 }
-                save.IsEnabled = selected.Count > 0;
+                foreach (var device in result.Devices) ShowDevice(device);
+                UpdateSave();
             }
-            catch (Exception ex) { if (!token.IsCancellationRequested) Error(dialog, ex); }
-            finally { Enable(true); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                status.Text = T("DiscoveryCancelled");
+                progress.IsVisible = false;
+            }
+            catch (Exception ex)
+            {
+                feedback.IsVisible = false;
+                if (!token.IsCancellationRequested) Error(dialog, ex);
+            }
+            finally
+            {
+                current = null;
+                Enable(true);
+            }
         };
         adapters.SelectionChanged += (_, _) => { if (adapters.SelectedIndex >= 0) UpdateRoutes(); };
         UpdateRoutes();
-        panel.Children.Add(Flow(browse, ping, save, Btn("Close", dialog.Close)));
+        panel.Children.Add(Flow(browse, cancel, save, Btn("Close", dialog.Close)));
+        panel.Children.Add(feedback);
         panel.Children.Add(new ScrollViewer { Content = devices, MaxHeight = 320 });
         _ = dialog.ShowDialog(this);
     }

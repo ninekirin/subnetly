@@ -14,6 +14,121 @@ public class DiscoveryTests
         public override string Name => "utun3";
     }
 
+    sealed class Reports : IProgress<PingProgress>
+    {
+        internal readonly List<PingProgress> Items = [];
+        public void Report(PingProgress value) => Items.Add(value);
+    }
+
+    [Fact]
+    public async Task LocalInventoryChecksEveryHostBeforeReadingArp()
+    {
+        var reports = new Reports();
+        var net = new Network("192.168.1.0/29");
+        var known = new Dictionary<long, Device>
+        {
+            [net.First + 1] = new(new(net.First + 1, State.Assigned, "printer"), "Bonjour", "print")
+        };
+        var calls = new System.Collections.Concurrent.ConcurrentBag<string>();
+        int completedAtRead = -1;
+        var result = await LocalNetwork.CheckKnown(known, "192.168.1.1", net,
+            (ip, _) =>
+            {
+                calls.Add(ip.ToString());
+                return Task.FromResult(ip.ToString() is "192.168.1.1" or "192.168.1.2" or "192.168.1.6");
+            },
+            _ =>
+            {
+                completedAtRead = calls.Count;
+                return Task.FromResult("? (192.168.1.6) at a:b:c:d:e:f on en0\n192.168.1.4 02-00-00-00-00-04 dynamic");
+            }, default, lookupNames: false, includeRange: true, progress: reports);
+        Assert.Equal(Enumerable.Range(1, 6).Select(i => $"192.168.1.{i}"), calls.Order());
+        Assert.Equal(6, completedAtRead);
+        Assert.Equal(Enumerable.Range(0, 7), reports.Items.Select(p => p.Completed));
+        Assert.Equal(new PingProgress(6, 6, 3), reports.Items.Last());
+        Assert.Equal(["Active", "Active", "Neighbors", "Active"], result.Select(d => d.Source));
+        Assert.Equal("printer", result[1].Entry.Host);
+        Assert.Equal("print", result[1].Service);
+        Assert.Equal("0A:0B:0C:0D:0E:0F", result.Last().Entry.Mac);
+    }
+
+    [Theory]
+    [InlineData("10.0.0.0/31", 2)]
+    [InlineData("10.0.0.1/32", 1)]
+    public async Task PointToPointAndHostRangesIncludeEndpoints(string cidr, int count)
+    {
+        var net = new Network(cidr);
+        var result = await RoutedNetworks.Check(net, default, (_, _) => Task.FromResult(true));
+        Assert.Equal(count, result.Count);
+        Assert.Equal(net.Start, result.First().Entry.Address);
+        Assert.Equal(net.End, result.Last().Entry.Address);
+        Assert.All(result, d => Assert.Empty(d.Entry.Mac));
+    }
+
+    [Fact]
+    public async Task LargeNetworksKeepRegisteredAndKnownAddressesWithoutEnumeratingTheRange()
+    {
+        var reports = new Reports();
+        var result = await LocalNetwork.CheckKnown([], "10.0.0.1", new("10.0.0.0/8"),
+            (_, _) => Task.FromResult(true), _ => Task.FromResult(""), default, lookupNames: false,
+            progress: reports, registered: [Network.Parse("10.0.0.1"), Network.Parse("10.5.5.1"), Network.Parse("192.168.1.1")]);
+        Assert.Equal(["10.0.0.1", "10.5.5.1"], result.Select(d => d.Entry.IP));
+        Assert.Equal(new PingProgress(2, 2, 2), reports.Items.Last());
+    }
+
+    [AvaloniaFact]
+    public async Task CombinedDiscoveryShowsProgressCanCancelAndOnlySavesOnRequest()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "scan.subnetly"), true);
+            var window = new MainWindow(new Workspace(db));
+            window.Show();
+            try
+            {
+                int attempts = 0;
+                var pending = new TaskCompletionSource();
+                window.ShowDiscovery([new(new Adapter(), IPAddress.Parse("10.0.0.5"), new("10.0.0.0/29"), "10.0.0.1", "")],
+                    _ => Task.FromResult(""), async (net, token, progress) =>
+                    {
+                        progress.Report(new(2, 6, 1));
+                        if (++attempts == 1) await pending.Task.WaitAsync(token);
+                        progress.Report(new(6, 6, 1));
+                        return ([new Device(new(net.Last, State.Assigned, Mac: "02:00:00:00:00:06"), "Active")], true);
+                    });
+                var dialog = window.OwnedWindows.Single();
+                var controls = dialog.GetLogicalDescendants();
+                Button Find(string key) => controls.OfType<Button>().Single(b => Equals(b.Content, Texts.T(key)));
+                void Click(string key) => Find(key).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var progress = controls.OfType<ProgressBar>().Single();
+                Click("Browse");
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+                Assert.Equal(2, progress.Value);
+                Assert.Equal(6, progress.Maximum);
+                Assert.True(Find("Cancel").IsVisible);
+                Click("Cancel");
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
+                Assert.True(Find("Browse").IsVisible);
+                Assert.False(Find("AddSelected").IsEnabled);
+                Assert.Contains(controls.OfType<TextBlock>(), t => t.Text == Texts.T("DiscoveryCancelled"));
+                Click("Browse");
+                Assert.Equal(6, progress.Value);
+                Assert.Contains(controls.OfType<TextBlock>(), t => t.Text == "02:00:00:00:00:06");
+                var check = controls.OfType<CheckBox>().Single();
+                check.IsChecked = false;
+                Assert.False(Find("AddSelected").IsEnabled);
+                check.IsChecked = true;
+                Assert.True(Find("AddSelected").IsEnabled);
+                Assert.Empty(db.Subnets());
+                Click("AddSelected");
+                Assert.Equal("02:00:00:00:00:06", Assert.Single(db.Entries(Assert.Single(db.Subnets()))).Mac);
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
     [AvaloniaFact]
     public void OnlyCustomShowsInputAndPingVisitsRegisteredAddressesOnce()
     {
@@ -38,7 +153,7 @@ public class DiscoveryTests
                 var controls = dialog.GetLogicalDescendants();
                 var combo = controls.OfType<ComboBox>().Single(c => c.Items.Contains(Texts.T("Custom")));
                 var input = controls.OfType<TextBox>().Single();
-                var ping = controls.OfType<Button>().Single(b => Equals(b.Content, Texts.T("Ping")));
+                var browse = controls.OfType<Button>().Single(b => Equals(b.Content, Texts.T("Browse")));
                 Assert.False(input.IsVisible);
                 combo.SelectedIndex = 1;
                 Assert.Equal("192.168.100.0/24", combo.SelectedItem);
@@ -46,11 +161,11 @@ public class DiscoveryTests
                 combo.SelectedIndex = 2;
                 Assert.True(input.IsVisible);
                 input.Text = "10.111.241.0/24, invalid";
-                Assert.False(ping.IsEnabled);
+                Assert.False(browse.IsEnabled);
                 input.Text = "10.111.241.0/24, 192.168.100.0/24, 10.111.241.3/24";
-                Assert.True(ping.IsEnabled);
+                Assert.True(browse.IsEnabled);
                 Assert.Empty(calls);
-                ping.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(["10.111.241.1", "192.168.100.1"], calls.Order().ToArray());
                 combo.SelectedIndex = 0;
                 Assert.False(input.IsVisible);

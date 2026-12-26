@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.NetworkInformation;
 
 namespace Subnetly;
 
@@ -46,20 +45,20 @@ internal static class RoutedNetworks
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or OperationCanceledException) { return ""; }
     }
 
-    internal static async Task<List<Device>> Check(Network net, CancellationToken token,
-        Func<IPAddress, CancellationToken, Task<bool>>? ping = null)
+    internal static bool SupportsInventory(Network net) => IsPrivate(net) && net.Prefix >= 24;
+
+    internal static long[] InventoryAddresses(Network net)
     {
-        if (!IsPrivate(net) || net.Prefix < 24) throw new FormatException();
-        var candidates = Enumerable.Range(0, (int)net.Usable).Select(i => new Entry(net.First + i, State.Assigned))
-            .ToDictionary(e => e.Address, e => new Device(e, "Neighbors"));
-        var results = await LocalNetwork.CheckKnown(candidates, "", net, ping ?? Responds,
-            _ => Task.FromResult(""), token, lookupNames: ping == null, onlyResponders: true);
-        return results.Where(d => d.Source == "Active").ToList();
+        if (!SupportsInventory(net)) throw new FormatException();
+        return Enumerable.Range(0, (int)net.Usable).Select(i => net.First + i).ToArray();
     }
 
-    static async Task<bool> Responds(IPAddress address, CancellationToken token)
+    internal static async Task<List<Device>> Check(Network net, CancellationToken token,
+        Func<IPAddress, CancellationToken, Task<bool>>? ping = null, IProgress<PingProgress>? progress = null)
     {
-        using var ping = new Ping();
-        return (await ping.SendPingAsync(address, 750).WaitAsync(token)).Status == IPStatus.Success;
+        // Off-link ARP entries belong to the next hop, not to remote devices.
+        var results = await LocalNetwork.CheckKnown([], "", net, ping ?? LocalNetwork.Responds,
+            _ => Task.FromResult(""), token, lookupNames: ping == null, includeRange: true, progress: progress);
+        return results.ToList();
     }
 }

@@ -7,6 +7,8 @@ using Zeroconf;
 
 namespace Subnetly;
 
+internal readonly record struct PingProgress(int Completed, int Total, int Replied);
+
 public record Device(Entry Entry, string Source, string Service = "")
 {
     public Entry Merge(Entry? prior)
@@ -84,11 +86,14 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         return await process.StandardOutput.ReadToEndAsync(token);
     }
 
-    public async Task<(List<Device> Devices, bool Bonjour)> Discover(CancellationToken token)
+    internal async Task<(List<Device> Devices, bool Bonjour)> Discover(CancellationToken token,
+        IProgress<PingProgress> progress, Network range, IEnumerable<long> registered)
     {
+        if (range.Start < Net.Start || range.End > Net.End) throw new ArgumentOutOfRangeException(nameof(range));
         var devices = new Dictionary<long, Device>();
         long own = Network.Parse(Address.ToString());
-        devices[own] = new(new(own, State.Assigned, Dns.GetHostName(), MacAddress.Normalize(Adapter.GetPhysicalAddress().ToString())), "Local");
+        if (range.Contains(own))
+            devices[own] = new(new(own, State.Assigned, Dns.GetHostName(), MacAddress.Normalize(Adapter.GetPhysicalAddress().ToString())), "Local");
         bool bonjour = true;
         try
         {
@@ -101,23 +106,20 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
                 {
                     if (!IPAddress.TryParse(value, out var addr) || addr.AddressFamily != AddressFamily.InterNetwork) continue;
                     long ip = Network.Parse(addr.ToString());
-                    if (ip == own || !Net.Contains(ip)) continue;
+                    if (ip == own || !range.Contains(ip)) continue;
                     var description = string.Join(", ", host.Services.Keys);
                     devices[ip] = new(new(ip, State.Assigned, host.DisplayName ?? "", Description: description), "Bonjour", description);
                 }
         }
         catch (Exception) when (!token.IsCancellationRequested) { bonjour = false; }
-        try
+        // Include cached neighbors when only known addresses will be checked.
+        if (!RoutedNetworks.SupportsInventory(range))
         {
-            foreach (var row in Neighbors(await Cache(token), Net))
-            {
-                if (devices.TryGetValue(row.Address, out var found))
-                    devices[row.Address] = found with { Entry = found.Entry with { Mac = row.Mac } };
-                else devices[row.Address] = new(row, "Neighbors");
-            }
+            try { MergeNeighbors(devices, Neighbors(await Cache(token), range)); }
+            catch (Exception) when (!token.IsCancellationRequested) { }
         }
-        catch (Exception) when (!token.IsCancellationRequested) { }
-        var result = await CheckKnown(devices, Gateway, Net, Responds, Cache, token);
+        var result = await CheckKnown(devices, Gateway, range, Responds, Cache, token,
+            includeRange: RoutedNetworks.SupportsInventory(range), progress: progress, registered: registered);
         return (result.ToList(), bonjour);
     }
 
@@ -127,50 +129,73 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         return (await ping.SendPingAsync(address, 750).WaitAsync(token)).Status == IPStatus.Success;
     }
 
+    static void MergeNeighbors(Dictionary<long, Device> devices, IEnumerable<Entry> neighbors)
+    {
+        foreach (var row in neighbors)
+        {
+            if (!devices.TryGetValue(row.Address, out var prior))
+                devices[row.Address] = new Device(row, "Neighbors");
+            else if (prior.Source != "Local")
+                devices[row.Address] = prior with { Entry = prior.Entry with { Mac = row.Mac } };
+        }
+    }
+
     internal static async Task<Device[]> CheckKnown(Dictionary<long, Device> devices, string gateway, Network network,
         Func<IPAddress, CancellationToken, Task<bool>> responds, Func<CancellationToken, Task<string>> readCache,
-        CancellationToken token, bool lookupNames = true, bool onlyResponders = false)
+        CancellationToken token, bool lookupNames = true, bool includeRange = false, IProgress<PingProgress>? progress = null,
+        IEnumerable<long>? registered = null)
     {
+        token.ThrowIfCancellationRequested();
         if (gateway.Length > 0 && network.Contains(Network.Parse(gateway)))
         {
             var router = Network.Parse(gateway);
             devices.TryAdd(router, new Device(new Entry(router, State.Assigned), "Gateway"));
         }
+        var addresses = includeRange ? RoutedNetworks.InventoryAddresses(network)
+            : devices.Keys.Union(registered ?? []).Where(network.Contains).Order().ToArray();
+        var options = new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = token };
+        var replied = new HashSet<long>();
+        int completed = 0;
+        progress?.Report(new(0, addresses.Length, 0));
+        await Parallel.ForEachAsync(addresses, options, async (address, ct) =>
+        {
+            bool active = false;
+            try { active = await responds(IPAddress.Parse(Network.Ip(address)), ct); }
+            catch (Exception) when (!ct.IsCancellationRequested) { }
+            ct.ThrowIfCancellationRequested();
+            lock (replied)
+            {
+                if (active) replied.Add(address);
+                progress?.Report(new(++completed, addresses.Length, replied.Count));
+            }
+        });
+
+        // Read the interface cache after the final echo, before slower name lookups.
+        foreach (var address in replied)
+        {
+            if (!devices.TryGetValue(address, out var existing))
+                devices[address] = new Device(new Entry(address, State.Assigned), "Active");
+            else if (existing.Source != "Local")
+                devices[address] = existing with { Source = "Active" };
+        }
+        token.ThrowIfCancellationRequested();
+        try { MergeNeighbors(devices, Neighbors(await readCache(token), network)); }
+        catch (Exception) when (!token.IsCancellationRequested) { }
+        token.ThrowIfCancellationRequested();
         var result = devices.Values.OrderBy(d => d.Entry.Address).ToArray();
-        await Parallel.ForEachAsync(Enumerable.Range(0, result.Length), new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = token }, async (i, ct) =>
+        if (!lookupNames) return result;
+        await Parallel.ForEachAsync(Enumerable.Range(0, result.Length), options, async (i, ct) =>
         {
             var device = result[i];
-            if (device.Source == "Local") return;
-            var ip = IPAddress.Parse(device.Entry.IP);
+            if (device.Entry.Host.Length > 0 || device.Source == "Local") return;
             try
             {
-                if (await responds(ip, ct)) device = device with { Source = "Active" };
-            }
-            catch (Exception) when (!ct.IsCancellationRequested) { }
-            result[i] = device;
-            if (onlyResponders && device.Source != "Active") return;
-            if (!lookupNames || device.Entry.Host.Length > 0) return;
-            try
-            {
+                var ip = IPAddress.Parse(device.Entry.IP);
                 var name = (await Dns.GetHostEntryAsync(ip).WaitAsync(TimeSpan.FromSeconds(1), ct)).HostName;
-                if (name != device.Entry.IP) device = device with { Entry = device.Entry with { Host = name } };
+                if (name != device.Entry.IP) result[i] = device with { Entry = device.Entry with { Host = name } };
             }
             catch (Exception) when (!ct.IsCancellationRequested) { }
-            result[i] = device;
         });
-        // ICMP may have populated a previously missing ARP entry.
-        try
-        {
-            var cache = Neighbors(await readCache(token), network).ToLookup(e => e.Address);
-            for (int i = 0; i < result.Length; i++)
-            {
-                var device = result[i];
-                var entry = cache[device.Entry.Address].LastOrDefault();
-                if (entry == null || device.Source == "Local") continue;
-                result[i] = device with { Entry = device.Entry with { Mac = entry.Mac } };
-            }
-        }
-        catch (Exception) when (!token.IsCancellationRequested) { }
         return result;
     }
 }
@@ -178,28 +203,27 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
 public sealed partial class Store
 {
     // Read saved devices and gateways only. Close each reader before waiting for the network.
-    internal async IAsyncEnumerable<(Entry Item, bool Responded)[]> CheckRegistered(IEnumerable<Subnet> subnets,
-        Network[] ranges, Func<IPAddress, CancellationToken, Task<bool>> echo,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token, string gateway = "")
+    internal IEnumerable<Entry> Registered(IEnumerable<Subnet> subnets, Network[] ranges, CancellationToken token)
     {
-        IEnumerable<Entry> Registered()
+        foreach (var subnet in subnets)
         {
-            if (gateway.Length > 0 && Network.Parse(gateway) is var router && ranges.Any(n => n.Contains(router)))
-                yield return new Entry(router);
-            foreach (var subnet in subnets)
+            if (!ranges.Any(n => n.Start <= subnet.Net.End && n.End >= subnet.Net.Start)) continue;
+            for (long offset = 0; ; offset += 256)
             {
-                if (!ranges.Any(n => n.Start <= subnet.Net.End && n.End >= subnet.Net.Start)) continue;
-                for (long offset = 0; ; offset += 256)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var page = Occupied(subnet, offset, 256).ToArray();
-                    foreach (var entry in page)
-                        if (ranges.Any(n => n.Contains(entry.Address))) yield return entry;
-                    if (page.Length < 256) break;
-                }
+                token.ThrowIfCancellationRequested();
+                var page = Occupied(subnet, offset, 256).ToArray();
+                foreach (var entry in page)
+                    if (ranges.Any(n => n.Contains(entry.Address))) yield return entry;
+                if (page.Length < 256) break;
             }
         }
-        foreach (var batch in Registered().DistinctBy(e => e.Address).Chunk(8))
+    }
+
+    internal async IAsyncEnumerable<(Entry Item, bool Responded)[]> CheckRegistered(IEnumerable<Subnet> subnets,
+        Network[] ranges, Func<IPAddress, CancellationToken, Task<bool>> echo,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        foreach (var batch in Registered(subnets, ranges, token).DistinctBy(e => e.Address).Chunk(8))
         {
             var results = await Task.WhenAll(batch.Select(async e =>
             {

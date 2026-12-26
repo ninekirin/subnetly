@@ -103,7 +103,7 @@ AddSelected|Save selected|保存所选|儲存所選|儲存所選
 BonjourOff|Bonjour unavailable|Bonjour 不可用|Bonjour 無法使用|Bonjour 無法使用
 Bonjour|Bonjour|Bonjour|Bonjour|Bonjour
 SearchCommand|Find address|查找地址|尋找位址|尋找位址
-NetworkPermission|Subnetly uses Bonjour and checks known devices on the selected network.|Subnetly 使用 Bonjour 查找所选网络中的设备，并检查已知设备的响应。|Subnetly 使用 Bonjour 尋找所選網絡中的裝置，並檢查已知裝置的回應。|Subnetly 使用 Bonjour 尋找所選網路中的裝置，並檢查已知裝置的回應。
+NetworkPermission|Subnetly uses Bonjour, ICMP Ping and ARP to find devices on the network you select.|Subnetly 使用 Bonjour、ICMP Ping 和 ARP 查找所选网络中的设备。|Subnetly 使用 Bonjour、ICMP Ping 和 ARP 尋找所選網絡中的裝置。|Subnetly 使用 Bonjour、ICMP Ping 和 ARP 尋找所選網路中的裝置。
 AutoCidr|Group sparse ranges automatically (/18–/24)|自动合并稀疏网段（/18–/24）|自動合併稀疏網段（/18–/24）|自動合併稀疏網段（/18–/24）
 CloseFile|Close file|关闭文件|關閉檔案|關閉檔案
 NoFile|No file open|未打开文件|未開啟檔案|未開啟檔案
@@ -208,8 +208,12 @@ Routes|Network range|探测网段|探索網段|探索網段
 RouteHint|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24
 CustomHint|Separate private IPv4 networks with commas.|多个私有 IPv4 网段请用英文逗号分隔。|多個私人 IPv4 網段請以英文逗號分隔。|多個私有 IPv4 網段請以半形逗號分隔。
 InvalidRoutes|Enter valid private IPv4 CIDRs separated by commas.|网段格式无效。请填写私有 IPv4 CIDR，多个网段用英文逗号分隔。|網段格式無效。請輸入私人 IPv4 CIDR，多個網段以英文逗號分隔。|網段格式無效。請輸入私有 IPv4 CIDR，多個網段以半形逗號分隔。
-Ping|ICMP Ping|ICMP Ping|ICMP Ping|ICMP Ping
-PingScope|ICMP Ping checks registered devices and gateways in this range.|ICMP Ping 检查网段内已登记的设备和网关。|ICMP Ping 檢查網段內已登記的裝置和閘道。|ICMP Ping 檢查網段內已登記的裝置和閘道。
+PingProgress|ICMP Ping {0}/{1}    Replies {2}|ICMP Ping {0}/{1}    已响应 {2}|ICMP Ping {0}/{1}    已回應 {2}|ICMP Ping {0}/{1}    已回應 {2}
+Resolving|Reading device details…|正在获取设备信息…|正在讀取裝置資料…|正在讀取裝置資訊…
+DiscoveryCancelled|Discovery cancelled|已取消探测|已取消探索|已取消探索
+PingScope|Ping every usable address and combine Bonjour and ARP results.|逐个 Ping 所有可用地址，合并 Bonjour 和 ARP 结果。|逐一 Ping 所有可用位址，合併 Bonjour 和 ARP 結果。|逐一 Ping 所有可用位址，合併 Bonjour 和 ARP 結果。
+RemoteScope|Ping every usable address. Remote MAC addresses are unavailable across routers.|逐个 Ping 所有可用地址。跨路由无法通过 ARP 获取远端 MAC。|逐一 Ping 所有可用位址。跨路由無法透過 ARP 取得遠端 MAC。|逐一 Ping 所有可用位址。跨路由無法透過 ARP 取得遠端 MAC。
+KnownScope|Ping known local devices and the gateway. Full discovery covers private /24 to /32 networks.|仅 Ping 本机已知设备和网关。逐个探测适用于 /24 至 /32 的私有网段。|只 Ping 本機已知裝置和閘道。逐一探索適用於 /24 至 /32 的私人網段。|僅 Ping 本機已知裝置和閘道。逐一探索適用於 /24 至 /32 的私有網段。
 MultipleScope|For multiple ranges or routes larger than /24, ICMP Ping checks registered devices and gateways only.|多个网段或大于 /24 的路由仅检查已登记设备和网关的 ICMP 响应。|多個網段或大於 /24 的路由只檢查已登記裝置和閘道的 ICMP 回應。|多個網段或大於 /24 的路由只檢查已登記裝置和閘道的 ICMP 回應。
 NoRegistered|No registered devices or gateways in the selected ranges.|所选网段内没有已登记的设备或网关。|所選網段內沒有已登記的裝置或閘道。|所選網段內沒有已登記的裝置或閘道。
 PingResult|{0} of {1} addresses replied|已检测 {1} 个地址，{0} 个有响应|已檢查 {1} 個位址，{0} 個有回應|已檢查 {1} 個位址，{0} 個有回應
