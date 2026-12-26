@@ -24,6 +24,14 @@ for rid do
             mkdir -p "$out/Subnetly.app/Contents/Resources"
             cp scripts/Info.plist "$out/Subnetly.app/Contents/"
             cp src/Subnetly/Assets/Subnetly.icns "$out/Subnetly.app/Contents/Resources/"
+            awk -F '|' '
+                NR == 1 { for(i=2;i<=NF;i++) lang[i]=$i }
+                $1 == "NetworkPermission" { for(i=2;i<=NF;i++) print lang[i] "|" $i }
+            ' src/Subnetly/Resources/strings.txt | while IFS="|" read -r locale message; do
+                loc="$out/Subnetly.app/Contents/Resources/$locale.lproj"
+                mkdir -p "$loc"
+                printf '"NSLocalNetworkUsageDescription" = "%s";\n' "$message" > "$loc/InfoPlist.strings"
+            done
             out="$out/Subnetly.app/Contents/MacOS";;
     esac
     dotnet publish src/Subnetly -c Release -r "$rid" --self-contained true -p:DebugType=None -o "$out"
