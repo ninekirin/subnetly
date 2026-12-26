@@ -74,6 +74,12 @@ public class IterationTests : IDisposable
 public class MacTests
 {
     [Theory]
+    [InlineData("0.10.16.127.128.255", "00:0A:10:7F:80:FF")]
+    [InlineData("0.10.16.127.128.256", "0.10.16.127.128.256")]
+    [InlineData("123456789012", "12:34:56:78:90:12")]
+    public void NumericMac(string value, string expected) => Assert.Equal(expected, MacAddress.Normalize(value));
+
+    [Theory]
     [InlineData("aabbccDDeeff")]
     [InlineData("aabb.ccdd.eeff")]
     [InlineData("AA-BB-CC-DD-EE-FF")]
