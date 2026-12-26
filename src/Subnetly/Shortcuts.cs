@@ -17,6 +17,7 @@ public partial class MainWindow
         ["Open"] = new(Key.O, Mod),
         ["Add"] = new(Key.N, Mod),
         ["Save"] = new(Key.S, Mod),
+        ["GlobalFind"] = new(Key.F, Mod | KeyModifiers.Shift),
         ["Search"] = new(Key.F, Mod),
         ["Undo"] = new(Key.Z, Mod),
         ["Redo"] = new(Key.Z, Mod | KeyModifiers.Shift),
@@ -30,7 +31,7 @@ public partial class MainWindow
         ["Discover"] = new(Key.D, Mod | KeyModifiers.Shift),
         ["Settings"] = new(Key.OemComma, Mod)
     };
-    static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "Grid", "Table"];
+    static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "GlobalFind", "Grid", "Table"];
     static readonly string[] ToolKeys = ["Calc", "Discover", "Fields", "Settings", "About"];
     Action? saveEditor;
 
@@ -62,7 +63,7 @@ public partial class MainWindow
 
     bool Enabled(string key) => key switch
     {
-        "Backup" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
+        "GlobalFind" or "Backup" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
         "Save" => inspector.Content != null && saveEditor != null,
         "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
         "Undo" => vm.IsOpen && vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
@@ -86,6 +87,7 @@ public partial class MainWindow
             case "CloseFile": vm.CloseFile(); Build(); break;
             case "Add": SubnetForm(null); break;
             case "Save": saveEditor?.Invoke(); break;
+            case "GlobalFind": GlobalFind(); break;
             case "Search": search?.Focus(); search?.SelectAll(); break;
             case "Grid": case "Table": vm.Table = key == "Table"; ShowAddresses(); break;
             case "Discover": Discover(); break;

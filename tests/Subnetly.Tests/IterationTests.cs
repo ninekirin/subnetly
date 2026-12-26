@@ -7,6 +7,17 @@ public class IterationTests : IDisposable
     public void Dispose() => dir.Delete(true);
 
     [Fact]
+    public void GlobalLookupIncludesEmptyAddressesAcrossGroups()
+    {
+        using var db = new Store(FileAt("lookup"), true);
+        db.Save(new(0, "A", "all", new("0.0.0.0/0")));
+        db.Save(new(0, "B", "one", new("10.0.0.1/32")));
+        db.Save(db.Subnets()[1], new Entry(Network.Parse("10.0.0.1"), State.Assigned, "Printer"));
+        Assert.Equal(2, db.FindAcross("10.0.0.1").Count());
+        Assert.Equal("B", db.FindAcross("print").Single().Subnet.Folder);
+    }
+
+    [Fact]
     public void DeleteGroupCascadesOnlyWithinFolderAndUndoesTogether()
     {
         using var db = new Store(FileAt("groups"), true);
