@@ -44,6 +44,17 @@ public class DesktopTests
             Click("Table");
             Assert.True(vm.Table);
             Assert.Contains(Controls<TextBlock>(), t => t.Text == "192.168.0.5");
+            window.UpdateLayout();
+            ScrollViewer TableScroll() => Controls<ScrollViewer>().First(c => c.Extent.Height > 3000);
+            TableScroll().Offset = new Vector(0, 1600);
+            window.UpdateLayout();
+            var visible = Controls<TextBlock>().First(t => t.Text?.StartsWith("192.168.0.") == true && t.Text.Split('.').Last().All(char.IsDigit) && t.TranslatePoint(default, window)?.Y is > 300 and < 550);
+            var target = visible.TranslatePoint(new Point(3, 3), window)!.Value;
+            window.MouseDown(target, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(target, Avalonia.Input.MouseButton.Left);
+            Click("Save");
+            window.UpdateLayout();
+            Assert.Equal(1600, TableScroll().Offset.Y, 1);
             window.Close();
         }
         finally { dir.Delete(true); }

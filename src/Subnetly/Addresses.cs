@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+
 using static Subnetly.Network;
 using static Subnetly.Texts;
 
@@ -160,10 +161,13 @@ public partial class MainWindow
     {
         try
         {
+            var offset = (center.Content as ScrollViewer)?.Offset ?? default;
             vm.Data.Change(() => vm.Data.Save(s, e));
             UpdateHistory();
             inspector.Content = null;
             ShowAddresses();
+            UpdateLayout();
+            if (center.Content is ScrollViewer scroll) scroll.Offset = offset;
         }
         catch (Exception ex) { Error(this, ex); }
     }
