@@ -144,3 +144,4 @@ UpgradeWarning|Upgrade file format {0} to {1}? Older apps may not open the upgra
 UpgradeBackup|A timestamped backup will be saved beside the original before upgrading.|升级前会在原文件所在目录保存带时间戳的备份。|升級前會在原檔案所在目錄儲存附有時間戳記的備份。|升級前會在原檔案所在目錄儲存附有時間戳記的備份。
 UpgradeCopy|Only the restored copy will be upgraded. The backup stays unchanged.|仅升级恢复出的副本，备份保持不变。|只升級還原的副本，備份保持不變。|只升級還原的副本，備份保持不變。
 NewerFormat|Unsupported file format version. Open it with a compatible version of Subnetly.|文件格式版本不受支持，请使用兼容版本的 Subnetly 打开。|不支援此檔案格式版本，請使用相容版本的 Subnetly 開啟。|不支援此檔案格式版本，請使用相容版本的 Subnetly 開啟。
+AutoWidth|Reset to automatic width|恢复自动列宽|還原自動欄寬|還原自動欄寬

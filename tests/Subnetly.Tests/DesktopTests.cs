@@ -16,6 +16,65 @@ public class DesktopTests
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
+    [Fact]
+    public void ColumnWidthsShrinkTemporarilyAndRestoreAtFullSize()
+    {
+        string[] keys = ["ip", "mac", "host", "status", "port", "description"];
+        var widths = new Dictionary<string, double> { ["host"] = 228 };
+        foreach (var viewport in new[] { 918, 618, 558, 1100 })
+        {
+            var sizes = MainWindow.FitWidths(keys, widths, viewport);
+            Assert.Equal(viewport, sizes.Sum());
+            Assert.All(sizes, width => Assert.True(width >= 65));
+            if (viewport >= 918) Assert.Equal(228, sizes[2]);
+        }
+    }
+
+    [AvaloniaFact]
+    public void DragPinAndHidePersistWhenReopening()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(dir.FullName, "view.subnetly");
+            using var db = new Store(path, true);
+            db.Save(new(0, "A", "Test", new("10.0.0.0/24")));
+            var window = new MainWindow(new Workspace(db));
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                var table = window.GetLogicalDescendants().OfType<DataGrid>().Single();
+                var col = table.Columns[2];
+                var header = table.GetVisualDescendants().OfType<DataGridColumnHeader>().Single(h => ReferenceEquals(h.Content, col.Header));
+                var edge = header.TranslatePoint(new Point(header.Bounds.Width - 6, 10), window)!.Value;
+                var end = new Point(edge.X + 33, edge.Y);
+                var width = col.ActualWidth;
+                window.MouseDown(edge, MouseButton.Left);
+                window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(end, MouseButton.Left);
+                window.UpdateLayout();
+                Assert.Equal(width + 33, col.ActualWidth, 1);
+                Assert.Equal(width + 33, db.View.Widths["standard:Host"], 1);
+                ((MenuItem)header.ContextMenu!.Items[0]!).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, Texts.T("HideAvailable"))).IsChecked = true;
+            }
+            finally { window.Close(); }
+            var reopened = new MainWindow(new Workspace(new Store(path)));
+            reopened.Show();
+            try
+            {
+                reopened.UpdateLayout();
+                var table = reopened.GetLogicalDescendants().OfType<DataGrid>().Single();
+                Assert.Equal(2, table.FrozenColumnCount);
+                Assert.Equal(db.View.Widths["standard:Host"], table.Columns.Single(c => ((TextBlock)c.Header).Text == Texts.T("Host")).ActualWidth, 1);
+                Assert.True(reopened.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, Texts.T("HideAvailable"))).IsChecked);
+            }
+            finally { reopened.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
     [AvaloniaFact]
     public void StatusBarWrapsOnlyWhenBothSidesCannotFit()
     {

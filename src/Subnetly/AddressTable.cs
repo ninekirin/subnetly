@@ -55,6 +55,18 @@ public partial class MainWindow
         };
         string[] keys = [.. standardColumns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
+        void FitColumns()
+        {
+            var available = table.Bounds.Width;
+            if (available <= 0) return;
+            var sizes = FitWidths(keys, widths, available);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var column = columnsByKey[keys[i]];
+                if (Math.Abs(column.Width.Value - sizes[i]) > .01)
+                    column.Width = new DataGridLength(sizes[i]);
+            }
+        }
         foreach (int i in Enumerable.Range(0, titles.Length).OrderByDescending(i => pinned.Contains(keys[i])))
         {
             var key = keys[i];
@@ -62,6 +74,15 @@ public partial class MainWindow
             var pin = new MenuItem { Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn") };
             var menu = new ContextMenu();
             menu.Items.Add(pin);
+            var reset = new MenuItem { Header = T("AutoWidth") };
+            menu.Items.Add(reset);
+            menu.Opening += (_, _) => reset.IsEnabled = widths.ContainsKey(key);
+            reset.Click += (_, _) =>
+            {
+                widths.Remove(key);
+                SaveViewPreferences();
+                FitColumns();
+            };
             header.AttachedToVisualTree += (_, _) =>
             {
                 var columnHeader = header.FindAncestorOfType<DataGridColumnHeader>();
@@ -81,7 +102,7 @@ public partial class MainWindow
             {
                 Header = header,
                 MinWidth = 65,
-                Width = new DataGridLength(widths.GetValueOrDefault(key, i == 5 ? 240 : 158)),
+                Width = new DataGridLength(65),
                 Binding = new Binding($"Cells[{i}]") { Mode = BindingMode.OneWay },
                 CanUserSort = false
             };
@@ -90,9 +111,11 @@ public partial class MainWindow
         }
         table.FrozenColumnCount = keys.Count(pinned.Contains);
         var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
+        table.SizeChanged += (_, _) => FitColumns();
         EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]], col =>
         {
             widths[keys[indices[col]]] = col.Width.Value;
+            FitColumns();
             SaveViewPreferences();
         });
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 2, Width = 135 };
