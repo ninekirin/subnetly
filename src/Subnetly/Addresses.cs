@@ -39,7 +39,7 @@ public partial class MainWindow
         }
 
         var area = new ContentControl();
-        var page = new TextBox { Width = 64, Text = (vm.Page + 1).ToString() };
+        var page = new TextBox { Width = 64, Height = 34, TextWrapping = TextWrapping.NoWrap, Text = (vm.Page + 1).ToString() };
         void Go(long target)
         {
             vm.Page = Math.Clamp(target, 0, vm.Pages - 1);
@@ -408,6 +408,7 @@ internal sealed class AddressStatusBar : Panel
 
     internal AddressStatusBar(Control stats, Control pager)
     {
+        MinHeight = 34;
         Children.Add(this.stats = stats);
         Children.Add(this.pager = pager);
     }

@@ -30,12 +30,20 @@ public class DesktopTests
         Layout(660);
         Assert.Equal(stats.Bounds.Center.Y, pager.Bounds.Center.Y);
         Assert.Equal(660, pager.Bounds.Right);
+        var original = stats.Bounds;
+        pager.IsVisible = false;
+        Layout(660);
+        Assert.Equal(34, bar.Bounds.Height);
+        Assert.Equal(original, stats.Bounds);
+        pager.IsVisible = true;
+        Layout(660);
+        Assert.Equal(original, stats.Bounds);
         Layout(350);
         Assert.True(stats.Bounds.Bottom < pager.Bounds.Top);
         Assert.Equal(350, pager.Bounds.Right);
         pager.IsVisible = false;
         Layout(350);
-        Assert.Equal(20, bar.Bounds.Height);
+        Assert.Equal(34, bar.Bounds.Height);
     }
 
     [AvaloniaFact]
