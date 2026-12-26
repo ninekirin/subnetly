@@ -38,7 +38,24 @@ public partial class Workspace : ObservableObject, IDisposable
     [ObservableProperty] private State? filter;
     [ObservableProperty] private bool table;
     public bool HideAvailable { get; set; }
-    public long Pages => ((Current?.Net.Total ?? 1) + 255) / 256;
+    public bool Compact => Table && HideAvailable;
+    bool Filtered => Filter != null || Query.Length != 0;
+    IEnumerable<Entry> MatchingOccupied() => Data.Occupied(Current!)
+        .Where(e => (Filter == null || Effective(Current!, e) == Filter) && Matches(e));
+    public long Pages
+    {
+        get
+        {
+            if (!Compact || Current == null) return ((Current?.Net.Total ?? 1) + 255) / 256;
+            long count = Filtered ? MatchingOccupied().LongCount() : Data.Used(Current);
+            return Math.Max(1, (count + 255) / 256);
+        }
+    }
+
+    partial void OnTableChanged(bool value)
+    {
+        if (HideAvailable) Page = 0;
+    }
     public long Offset => Current!.Net.Start + Page * 256;
 
     public Workspace(Store store)
@@ -98,6 +115,12 @@ public partial class Workspace : ObservableObject, IDisposable
     public bool FindNext()
     {
         var s = Current!;
+        if (Compact)
+        {
+            var pages = Pages;
+            Page = (Page + 1) % pages;
+            return pages > 1;
+        }
         if (!HideAvailable && Query.Length == 0 && Filter is null or State.Available) return false;
         var next = Offset + 256;
         var candidates = Data.Entries(s, next).Concat(Data.Entries(s, 0, next - 1));
@@ -118,6 +141,13 @@ public partial class Workspace : ObservableObject, IDisposable
     public IEnumerable<Entry> Visible()
     {
         var s = Current!;
+        if (Compact)
+        {
+            var rows = Filtered ? MatchingOccupied().Skip(checked((int)(Page * 256))).Take(256)
+                : Data.Occupied(s, Page * 256, 256);
+            foreach (var row in rows) yield return row;
+            yield break;
+        }
         var last = Math.Min(Offset + 255, s.Net.End);
         var records = Data.Entries(s, Offset, last).ToDictionary(e => e.Address);
         for (long ip = Offset; ip <= last; ip++)

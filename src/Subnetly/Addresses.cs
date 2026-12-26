@@ -53,8 +53,8 @@ public partial class MainWindow
         page.KeyDown += (_, e) => { if (e.Key == Key.Enter && long.TryParse(Value(page), out long p) && p > 0) Go(p - 1); };
         var prev = Btn("Prev", () => Go(vm.Page - 1));
         var next = Btn("Next", () => Go(vm.Page + 1));
-        var pager = Row(prev, Label(T("Page")), page, Label($"/ {vm.Pages}"), next);
-        pager.IsVisible = vm.Pages > 1;
+        var totalPages = Label("");
+        var pager = Row(prev, Label(T("Page")), page, totalPages, next);
         var hide = new CheckBox { Content = T("HideAvailable"), IsChecked = vm.HideAvailable };
         var layout = Stack(head, Label(summary), info, toolbar, hide, legend, pager, area);
         if (!string.IsNullOrWhiteSpace(s.Name)) layout.Children.Insert(0, Label(s.Name, 23, true));
@@ -74,9 +74,13 @@ public partial class MainWindow
 
         void Render()
         {
+            var pages = vm.Pages;
+            vm.Page = Math.Min(vm.Page, pages - 1);
+            pager.IsVisible = pages > 1;
+            totalPages.Text = $"/ {pages}";
             page.Text = (vm.Page + 1).ToString();
             prev.IsEnabled = vm.Page > 0;
-            next.IsEnabled = vm.Page + 1 < vm.Pages;
+            next.IsEnabled = vm.Page + 1 < pages;
             if (vm.Table)
             {
                 area.Content = BuildTable(s);
@@ -141,6 +145,7 @@ public partial class MainWindow
         {
             if (input != search || vm.Query == Value(input)) return;
             vm.Query = Value(input);
+            if (vm.Compact) { vm.Page = 0; Render(); return; }
             try
             {
                 long target = Parse(vm.Query);
@@ -152,6 +157,7 @@ public partial class MainWindow
         filter.SelectionChanged += (_, _) =>
         {
             if (filter.SelectedIndex < 0) return;
+            if (vm.Compact) vm.Page = 0;
             vm.Filter = filter.SelectedIndex == 0 ? null : (State)(filter.SelectedIndex - 1);
             if (vm.Filter == State.Available && hide.IsChecked == true)
             {
@@ -162,6 +168,7 @@ public partial class MainWindow
         };
         hide.IsCheckedChanged += (_, _) =>
         {
+            if (vm.Table) vm.Page = 0;
             vm.HideAvailable = hide.IsChecked == true;
             if (vm.HideAvailable && vm.Filter == State.Available)
             {
@@ -192,7 +199,8 @@ public partial class MainWindow
             var editorOffset = editorScroll?.Offset ?? default;
             if (vm.Table && refreshTable != null)
             {
-                refreshTable(e.Address);
+                if (vm.Compact && !vm.Visible().Any(row => row.Address == e.Address)) ShowAddresses();
+                else refreshTable(e.Address);
                 var used = vm.Data.Used(s);
                 footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}  ·  {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
             }

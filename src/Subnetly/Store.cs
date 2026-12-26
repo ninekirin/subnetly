@@ -126,12 +126,28 @@ public sealed partial class Store : IDisposable
     public long Used(Subnet s) => Scalar("SELECT count(*) FROM entries WHERE subnet=@p0 AND status<>0 AND ip<>@p1",
         s.Id, s.Router ?? -1) + (s.Router.HasValue ? 1 : 0);
 
+    // Include an implicit gateway once, even when it has no stored address row.
+    internal IEnumerable<Entry> Occupied(Subnet s, long offset = 0, int limit = -1)
+    {
+        using var cmd = Command("""
+            SELECT * FROM entries WHERE subnet=@p0 AND (status<>0 OR ip=@p1)
+            UNION ALL
+            SELECT @p0, @p1, 0, '', '', '', '', ''
+            WHERE @p1>=0 AND NOT EXISTS (SELECT 1 FROM entries WHERE subnet=@p0 AND ip=@p1)
+            ORDER BY 2 LIMIT @p2 OFFSET @p3
+            """, s.Id, s.Router ?? -1, limit, offset);
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) yield return ReadEntry(r);
+    }
+
     public IEnumerable<Entry> Entries(Subnet s, long first = 0, long last = uint.MaxValue)
     {
         using var cmd = Command("SELECT * FROM entries WHERE subnet=@p0 AND ip BETWEEN @p1 AND @p2 ORDER BY ip", s.Id, first, last);
         using var r = cmd.ExecuteReader();
-        while (r.Read()) yield return new(r.GetInt64(1), (State)r.GetInt32(2), r.GetString(3), MacAddress.Normalize(r.GetString(4)), r.GetString(5), r.GetString(6), r.GetString(7));
+        while (r.Read()) yield return ReadEntry(r);
     }
+
+    static Entry ReadEntry(SqliteDataReader r) => new(r.GetInt64(1), (State)r.GetInt32(2), r.GetString(3), MacAddress.Normalize(r.GetString(4)), r.GetString(5), r.GetString(6), r.GetString(7));
 
     public void Import(Subnet s, IEnumerable<Entry> rows, bool preserveDetails = false)
     {

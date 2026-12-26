@@ -256,6 +256,18 @@ public class ParameterEditingTests
             Assert.Equal(new[] { subnet.Net.Start, subnet.Net.First }, vm.Visible().Select(e => e.Address));
             Assert.True(vm.FindNext());
             Assert.Equal(assigned, Assert.Single(vm.Visible()));
+            vm.Table = true;
+            Assert.Equal(1, vm.Pages);
+            Assert.Equal(new[] { subnet.Net.First, assigned.Address }, vm.Visible().Select(e => e.Address));
+            db.Import(subnet, Enumerable.Range(2, 255).Select(i => new Entry(subnet.Net.Start + i, State.DHCP)));
+            Assert.Equal(2, vm.Pages);
+            Assert.Equal(256, vm.Visible().Count());
+            Assert.True(vm.FindNext());
+            Assert.Equal(assigned, Assert.Single(vm.Visible()));
+            vm.Page = 0;
+            vm.Filter = State.Assigned;
+            Assert.Equal(1, vm.Pages);
+            Assert.Equal(assigned, Assert.Single(vm.Visible()));
         }
         finally { dir.Delete(true); }
     }
