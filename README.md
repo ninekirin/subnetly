@@ -1,4 +1,6 @@
-# Subnetly 0.9.0
+# Subnetly 0.10.0
+
+[下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest) · [源代码](https://github.com/ninekirin/subnetly)
 
 A lightweight, modern IP address management tool.
 
@@ -87,7 +89,7 @@ dotnet test
 
 - 「文件 → 导出全部子网到 Excel」将整个文件写入一个 .xlsx。每个子网对应一个工作表，含分组、名称、CIDR、网关、VLAN、备注以及所有已保存地址。最后一张表每列一个参数，供自选字段下拉使用。导出时可按名称、分组或自定义列命名工作表，地址列取首个非空值，空值回退到网段，重名自动编号。重新导入需保留隐藏首行、列标题、列顺序和最后的参数表。
 - 「文件 → 导入 Excel」读取 .xls 或 .xlsx。预览表按分组、名称、网段和记录数列出所有子网。选择新文件名可另存为 .subnetly，确认替换已有文件会覆盖其中的全部数据。对外部清单按常见中英文表头识别，包括 Equipment IP、绑定 IP、绑定 MAC、例外设备 IP、计算机名、端口和备注。自适应导入时可在预览中选择子网名称来源列，每个子网采用最常见的非空值。其他命名列作为自定义参数。名称以「清单」或「清單」结尾的表按第一列提取选项。
-- 外部表默认按工作表分组。缺少网段时默认自动聚合，同组内相邻的稀疏地址合并为 /18 至 /24 范围内的网段。取消自动合并可以指定固定前缀。推断仅供整理清单，实际掩码请以网络配置为准。推断出的网络或广播地址以 /32 保留。重复地址分入带序号的组。未识别 IP 表头的表会忽略，已识别表中的无效地址行会跳过，请核对预览计数。Excel 仅转换地址数据，不保留源表公式、样式和合并单元格。
+- 外部表默认按工作表分组。预览中的「分组名称来源列」可选择任意列，例如选「分行」作为分组，再选「支行」作为子网名称。按行分组后再聚合子网，空白分组回退到工作表名。缺少网段时默认自动聚合，同组内相邻的稀疏地址合并为 /18 至 /24 范围内的网段。取消自动合并可以指定固定前缀。推断仅供整理清单，实际掩码请以网络配置为准。推断出的网络或广播地址以 /32 保留。重复地址分入带序号的组。未识别 IP 表头的表会忽略，已识别表中的无效地址行会跳过，请核对预览计数。Excel 仅转换地址数据，不保留源表公式、样式和合并单元格。
 - CSV 文件名默认形如 `Subnetly-111.241.112.0-24.csv`，只操作当前子网。原五列以外的端口、附加字段保留在数据库中。
 
 CSV 仅导入导出当前子网的实际记录，使用 UTF-8 和以下固定列名。
@@ -112,10 +114,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.9.0/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.10.0/win-x64
 ```
 
-| 目标目录（artifacts/0.9.0/ 下） | 入口 |
+| 目标目录（artifacts/0.10.0/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |
@@ -124,3 +126,11 @@ dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artif
 复制完整目标目录，无需额外安装 .NET Runtime。在 macOS 构建时脚本使用本地 ad hoc 签名，公开分发前另行完成 Developer ID 签名与公证。
 
 发布脚本按项目版本生成目录。所有指定平台构建通过后，脚本替换对应平台的旧产物并清理以前由该脚本生成的同平台版本。请将数据文件保存在发布目录之外。
+
+## 版本与更新
+
+从 0.10.0 起，启动时自动向 GitHub 查询最新稳定版，成功检查后 24 小时内跳过自动查询。可在「设置」关闭，也可随时使用「工具箱 → 检查更新」。检查时只请求公开发布信息，工作区数据保留在本机。
+
+确认更新并选择目录后，应用下载对应系统与架构的 ZIP，验证大小、SHA-256 和程序集版本，再解压到新的版本目录。点击启动新版后旧版退出。原程序和数据文件保留，快捷方式可重新指向新版。macOS 版本使用临时签名，未公证。
+
+按数字比较版本，例如 0.9.0 → 0.10.0 → 0.10.1 → 0.11.0。新增功能递增次版本，修复递增补丁版本。发布时在 macOS 依次执行 `scripts/publish.sh` 和 `scripts/package.sh`，将六个 `Subnetly-{版本}-{rid}.zip` 和 `SHA256SUMS` 上传至对应的 `v{版本}` 稳定 Release。

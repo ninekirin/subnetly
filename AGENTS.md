@@ -13,3 +13,4 @@ Use .NET 10, C# 14, Avalonia, CommunityToolkit.Mvvm and Microsoft.Data.Sqlite. K
 - Keep menu gestures and keyboard handlers in Shortcuts.cs. Reuse the window's NativeMenu instance on macOS. Verify changes with a native window in addition to headless tests.
 - Keep local device discovery user-initiated under Toolbox. Use synthetic inputs in tests and keep real inventory files out of Git.
 - Keep SQLite user_version independent of the app version. Require confirmation and a backup before in-place migrations. Test cancellation, newer formats, and per-file table preferences.
+- Increment minor for features and patch for fixes. Package all six clean targets with scripts/package.sh and keep Release asset names compatible with ReleaseUpdate.

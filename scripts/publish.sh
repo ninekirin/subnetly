@@ -73,6 +73,10 @@ for rid do
         [ -f "$old/$rid/.release-subnetly" ] || continue
         [ -z "$(find "$old/$rid" -iname '*.subnetly*' -print -quit)" ] || continue
         rm -rf "$old/$rid"
+        if [ -f "$old/.packaged-subnetly" ]; then
+            rm -f "$old/Subnetly-${old##*/}-$rid.zip" "$old/SHA256SUMS"
+            if ! ls "$old"/Subnetly-*.zip >/dev/null 2>&1; then rm -f "$old/.packaged-subnetly"; fi
+        fi
         rm -f "$old/.DS_Store"
         rmdir "$old" 2>/dev/null || true
     done
