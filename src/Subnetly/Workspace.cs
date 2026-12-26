@@ -36,7 +36,7 @@ public partial class Workspace : ObservableObject, IDisposable
     [ObservableProperty] private long page;
     [ObservableProperty] private string query = "";
     [ObservableProperty] private State? filter;
-    [ObservableProperty] private bool table;
+    [ObservableProperty] private bool table = true;
     public bool HideAvailable { get; set; }
     public bool Compact => Table && HideAvailable;
     bool Filtered => Filter != null || Query.Length != 0;

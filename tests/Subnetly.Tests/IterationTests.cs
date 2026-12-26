@@ -252,7 +252,7 @@ public class ParameterEditingTests
             subnet = subnet with { Id = db.Save(subnet) };
             var assigned = new Entry(subnet.Net.Start + 1025, State.Assigned);
             db.Save(subnet, assigned);
-            using var vm = new Workspace(db) { HideAvailable = true };
+            using var vm = new Workspace(db) { Table = false, HideAvailable = true };
             Assert.Equal(new[] { subnet.Net.Start, subnet.Net.First }, vm.Visible().Select(e => e.Address));
             Assert.True(vm.FindNext());
             Assert.Equal(assigned, Assert.Single(vm.Visible()));

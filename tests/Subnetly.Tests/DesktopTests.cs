@@ -164,6 +164,10 @@ public class DesktopTests
                 window.KeyPressQwerty(key, modifier | extra);
                 window.KeyReleaseQwerty(key, modifier | extra);
             }
+            Assert.True(vm.Table);
+            Assert.Single(Controls<DataGrid>());
+            Click("Grid");
+            window.UpdateLayout();
             var grid = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
             Assert.Equal(256, grid.Children.Count);
             var cell = grid.Children[5];
