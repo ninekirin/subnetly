@@ -17,6 +17,34 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void ArrowKeysFollowSidebarOrderAcrossGroups()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "nav"), true);
+            db.Save(new(0, "A", "", new("10.0.0.0/24")));
+            db.Save(new(0, "B", "", new("10.1.0.0/24")));
+            using var vm = new Workspace(db);
+            var window = new MainWindow(vm);
+            window.Show();
+            try
+            {
+                var first = window.GetLogicalDescendants().OfType<Button>()
+                    .Single(b => b.Content is TextBlock { Text: "10.0.0.0/24" });
+                first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(first.IsFocused);
+                window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+                Assert.Equal("B", vm.Current!.Folder);
+                window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+                Assert.Equal("A", vm.Current!.Folder);
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void LastPreviewColumnSupportsDragAndDoubleClick()
     {
         var dir = Directory.CreateTempSubdirectory();

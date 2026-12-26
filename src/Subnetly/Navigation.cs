@@ -105,15 +105,15 @@ public partial class MainWindow
             ShowAddresses();
             RefreshNativeCommands();
         }
-        list.KeyDown += (_, e) =>
+        list.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down)) return;
-            var index = visible.FindIndex(pair => pair.Button.IsKeyboardFocusWithin);
+            var index = visible.FindIndex(pair => pair.Button.IsFocused);
             if (index < 0) return;
             e.Handled = true;
             int next = index + (e.Key == Key.Down ? 1 : -1);
             if (next >= 0 && next < visible.Count) Choose(visible[next].Subnet);
-        };
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         void Render()
         {
             visible.Clear();
@@ -138,8 +138,8 @@ public partial class MainWindow
                 }
             }
         }
-        filter.TextChanged += (_, _) => { filterText = Value(filter); Render(); };
-        order.SelectionChanged += (_, _) => { if (order.SelectedIndex >= 0) { sort = order.SelectedIndex; Render(); } };
+        filter.TextChanged += (_, _) => { if (filterText != Value(filter)) { filterText = Value(filter); Render(); } };
+        order.SelectionChanged += (_, _) => { if (order.SelectedIndex >= 0 && sort != order.SelectedIndex) { sort = order.SelectedIndex; Render(); } };
         var arrange = Btn("Arrange", Arrange);
         arrange.IsEnabled = all.Count > 1;
         var controls = Stack(filter, order, arrange);
