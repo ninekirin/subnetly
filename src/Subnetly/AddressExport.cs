@@ -9,7 +9,7 @@ public sealed class ExcelLimitException : Exception;
 
 public static class AddressExport
 {
-    public static void Save(string path, Store db, Subnet? csvSubnet = null)
+    public static void Save(string path, Store db, Subnet? csvSubnet = null, string titleKey = "Cidr")
     {
         if (!path.EndsWith(csvSubnet == null ? ".xlsx" : ".csv", StringComparison.OrdinalIgnoreCase))
             throw new FormatException();
@@ -18,7 +18,7 @@ public static class AddressExport
         {
             using (var stream = File.Open(temp, FileMode.CreateNew, FileAccess.ReadWrite))
             {
-                if (csvSubnet == null) WriteWorkbook(stream, db);
+                if (csvSubnet == null) WriteWorkbook(stream, db, titleKey);
                 else
                 {
                     using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(true));
@@ -40,7 +40,43 @@ public static class AddressExport
         return result;
     }
 
-    static void WriteWorkbook(Stream stream, Store db)
+    internal const string Compact = "Subnetly/2:";
+    internal static readonly string[] TitleKeys = ["Cidr", "Name", "Group", "Gateway", "Vlan", "Notes", "IP", "Host", "Mac", "Port", "Description"];
+
+    static string SheetName(Store db, Subnet s, string key, HashSet<string> used)
+    {
+        var fallback = s.Net.ToString().Replace('/', '-');
+        string? title = key switch
+        {
+            "Cidr" => fallback,
+            "Name" => s.Name,
+            "Group" => s.Folder,
+            "Gateway" => s.Gateway,
+            "Vlan" => s.Vlan,
+            "Notes" => s.Notes,
+            _ => db.Entries(s).Select(e => key switch
+            {
+                "IP" => e.IP,
+                "Host" => e.Host,
+                "Mac" => e.Mac,
+                "Port" => e.Port,
+                "Description" => e.Description,
+                _ => e.Values().GetValueOrDefault(key[1..])
+            }).FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
+        };
+        title = new string((title ?? "").Select(c => "[]:*?/\\".Contains(c) || char.IsControl(c) ? '-' : c).ToArray()).Trim().Trim((char)39);
+        if (string.IsNullOrWhiteSpace(title)) title = fallback;
+        for (int i = 1; ; i++)
+        {
+            string suffix = i == 1 ? "" : $" ({i})";
+            var name = title[..Math.Min(title.Length, 31 - suffix.Length)];
+            if (char.IsHighSurrogate(name[^1])) name = name[..^1];
+            name = name.TrimEnd((char)39) + suffix;
+            if (used.Add(name)) return name;
+        }
+    }
+
+    static void WriteWorkbook(Stream stream, Store db, string titleKey)
     {
         using var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook);
         var book = document.AddWorkbookPart();
@@ -66,6 +102,7 @@ public static class AddressExport
             names.Append(new DefinedName($"'{optionsTitle}'!${column}$3:${column}${fields[i].Options.Length + 2}") { Name = $"_choices{i}" });
         }
         if (!names.HasChildren) names.Remove();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { optionsTitle, "History" };
         uint id = 0;
         WorksheetPart Add(string title)
         {
@@ -75,10 +112,10 @@ public static class AddressExport
         }
         foreach (var s in db.Subnets().GroupBy(s => s.Folder).SelectMany(g => g))
         {
-            string title = $"{id + 1} {s.Net.ToString().Replace('/', '-')}";
+            string title = SheetName(db, s, titleKey, used);
             IEnumerable<string[]> Rows()
             {
-                yield return [Signature, s.Folder, s.Name, s.Net.ToString(), s.Gateway, s.Vlan, s.Notes];
+                yield return [Compact + s.Net, s.Folder, s.Name, s.Gateway, s.Vlan, s.Notes];
                 yield return [T("IP"), T("Host"), T("Mac"), T("Status"), T("Description"), T("Port"), .. fields.Select(f => f.Name)];
                 foreach (var e in db.Entries(s))
                 {
@@ -121,7 +158,7 @@ public static class AddressExport
         foreach (var values in rows)
         {
             if (++count > 1048576 || values.Any(v => v.Length > 32767)) throw new ExcelLimitException();
-            writer.WriteStartElement(new Row { RowIndex = count });
+            writer.WriteStartElement(new Row { RowIndex = count, Hidden = count == 1 });
             for (int i = 0; i < values.Length; i++)
             {
                 writer.WriteElement(new Cell(new InlineString(new Text(values[i]) { Space = SpaceProcessingModeValues.Preserve }))

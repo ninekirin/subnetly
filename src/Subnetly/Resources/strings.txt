@@ -129,3 +129,5 @@ Reveal|Open file location|打开文件位置|開啟檔案位置|開啟檔案位�
 Finder|Show in Finder|在访达中显示|在 Finder 中顯示|在 Finder 中顯示
 DeleteGroup|Delete group|删除分组|刪除群組|刪除群組
 DeleteGroupAsk|Delete all {0} subnets and their address records, including filtered results?|将删除组内全部 {0} 个子网及地址记录，包括筛选隐藏的子网。|將刪除群組內全部 {0} 個子網及位址記錄，包括篩選時隱藏的子網。|將刪除群組內全部 {0} 個子網路及位址紀錄，包括篩選時隱藏的子網路。
+SheetTitle|Worksheet name source|工作表名称来源|工作表名稱來源|工作表名稱來源
+SheetHint|Address columns use the first nonblank value per subnet.|地址列取每个子网的首个非空值。|位址欄採用每個子網的首個非空值。|位址欄採用每個子網路的第一個非空值。

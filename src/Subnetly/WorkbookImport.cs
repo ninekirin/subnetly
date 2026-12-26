@@ -43,6 +43,9 @@ public sealed class WorkbookImport
             var first = Row();
             switch (first.FirstOrDefault())
             {
+                case string tag when tag.StartsWith(AddressExport.Compact, StringComparison.Ordinal):
+                    plan.ReadBlock([AddressExport.Signature, At(first, 1), At(first, 2), tag[AddressExport.Compact.Length..], .. first.Skip(3)], Remaining());
+                    break;
                 case AddressExport.Signature: plan.ReadBlock(first, Remaining()); break;
                 case AddressExport.FieldSignature: plan.ReadOptions(Remaining()); break;
                 default: plan.Infer(reader.Name, Remaining().Prepend(first), prefix, nameColumn); break;

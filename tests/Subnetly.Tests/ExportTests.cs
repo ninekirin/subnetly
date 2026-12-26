@@ -19,6 +19,19 @@ public class ExportTests : IDisposable
         return db;
     }
 
+    [Fact]
+    public void SheetNamesAreUniqueAndMetadataHidden()
+    {
+        using var db = Create(1);
+        db.Save(new(0, "B", "name", new("10.0.0.0/24")));
+        var path = Path.Combine(dir.FullName, "names.xlsx");
+        AddressExport.Save(path, db, titleKey: "Name");
+        using var file = SpreadsheetDocument.Open(path, false);
+        var book = file.WorkbookPart!;
+        Assert.Equal(new[] { "name", "name (2)" }, book.Workbook.Descendants<Sheet>().Take(2).Select(x => x.Name!.Value));
+        Assert.All(book.WorksheetParts, p => Assert.True(p.Worksheet.Descendants<Row>().First().Hidden!.Value));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

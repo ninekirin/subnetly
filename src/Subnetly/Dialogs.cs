@@ -185,6 +185,17 @@ public partial class MainWindow
                     return;
                 }
             }
+            string titleKey = "Cidr";
+            if (key == "Excel")
+            {
+                var keys = AddressExport.TitleKeys.Concat(vm.Data.Parameters().Select(f => "@" + f.Name)).ToArray();
+                var choice = new ComboBox { ItemsSource = keys.Select(k => k.StartsWith('@') ? k[1..] : T(k)).ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+                var body = Stack(Label(T("SheetTitle")), choice, Label(T("SheetHint")));
+                var prompt = Dialog("Excel", body, 480);
+                body.Children.Add(Row(Btn("Cancel", () => prompt.Close(false)), Btn("Save", () => prompt.Close(true), true)));
+                if (!await prompt.ShowDialog<bool>(this)) return;
+                titleKey = keys[choice.SelectedIndex];
+            }
             var file = await StorageProvider.SaveFilePickerAsync(new()
             {
                 Title = T(key),
@@ -206,7 +217,7 @@ public partial class MainWindow
                     await Task.Run(() =>
                     {
                         using var sourceDb = new Store(database);
-                        AddressExport.Save(path, sourceDb, key == "Excel" ? null : subnet);
+                        AddressExport.Save(path, sourceDb, key == "Excel" ? null : subnet, titleKey);
                     });
                     break;
             }
