@@ -22,8 +22,8 @@
         <key>public.mime-type</key><string>application/x-subnetly</string>
     </dict>
 </dict></array>
-<key>CFBundleVersion</key><string>27</string>
-<key>CFBundleShortVersionString</key><string>0.15.2</string>
+<key>CFBundleVersion</key><string>28</string>
+<key>CFBundleShortVersionString</key><string>0.16.0</string>
 <key>NSLocalNetworkUsageDescription</key><string>Subnetly uses Bonjour, ICMP Ping and ARP to find devices on the network you select.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

@@ -71,7 +71,11 @@ for rid do
         [ "$old" != "$target" ] && [ ! -L "$old" ] && [ ! -L "$old/$rid" ] || continue
         [ -f "$old/$rid/.release-subnetly" ] || continue
         [ -z "$(find "$old/$rid" -iname '*.subnetly*' -print -quit)" ] || continue
-        rm -rf "$old/$rid"
+        # A running app may still need to load assemblies from its bundle.
+        if ! { [ -d "$old/$rid/Subnetly.app" ] &&
+            ps -Aww -o comm= | grep -Fxq "$PWD/$old/$rid/Subnetly.app/Contents/MacOS/Subnetly"; }; then
+            rm -rf "$old/$rid"
+        fi
         if [ -f "$old/.packaged-subnetly" ]; then
             rm -f "$old/Subnetly-${old##*/}-$rid.zip" "$old/SHA256SUMS"
             if ! ls "$old"/Subnetly-*.zip >/dev/null 2>&1; then rm -f "$old/.packaged-subnetly"; fi
