@@ -133,6 +133,7 @@ public partial class MainWindow
             HorizontalGridLinesBrush = Line,
             ItemsSource = plan.Blocks.ToList()
         };
+        StyleSelection(table);
         void Add(string title, string property, double width) => table.Columns.Add(new DataGridTextColumn
         {
             Header = T(title),

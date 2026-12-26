@@ -15,7 +15,7 @@ public partial class MainWindow
             _ = Dialog("Discover", Label(T("NoNetwork"))).ShowDialog(this);
             return;
         }
-        var adapters = new ComboBox { ItemsSource = networks.Select(n => $"{n.Adapter.Name}   {n.Address}   ·   {n.Net}").ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var adapters = new ComboBox { ItemsSource = networks.Select(n => $"{n.Adapter.Name}   {n.Address}    {n.Net}").ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
         var info = Stack();
         var devices = Stack();
         var target = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -60,7 +60,7 @@ public partial class MainWindow
             if (custom && (!RoutedNetworks.IsPrivate(destination) || destination.Prefix < 24)) return;
             browse.IsEnabled = true;
             matches = vm.Data.Subnets().Where(s => s.Net.ToString() == destination.ToString()).ToList();
-            var labels = matches.Select(s => $"{s.Folder}  ·  {s.Name}  {s.Net}").ToList();
+            var labels = matches.Select(s => $"{s.Folder}    {s.Name}  {s.Net}").ToList();
             if (!matches.Any(s => s.Folder == T("Discover"))) labels.Add(T("Add"));
             target.ItemsSource = labels;
             target.SelectedIndex = Math.Max(0, matches.FindIndex(s => s.Id == vm.Current?.Id));
@@ -105,7 +105,7 @@ public partial class MainWindow
                     var router = e.IP == networks[adapters.SelectedIndex].Gateway && device.Source != "Gateway" ? T("Gateway") : "";
                     var check = new CheckBox
                     {
-                        Content = Label($"{e.IP}     {e.Mac}     {e.Host}    ·    {router}  {T(device.Source)}"),
+                        Content = Label($"{e.IP}     {e.Mac}     {e.Host}    {router}  {T(device.Source)}"),
                         IsChecked = device.Source is "Active" or "Bonjour" or "Local"
                     };
                     var hint = string.Join("\n", new[] { MacVendor.Lookup(e.Mac), device.Service }.Where(t => t != ""));

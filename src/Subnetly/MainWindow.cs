@@ -16,9 +16,34 @@ public partial class MainWindow : Window
     TextBlock footer = Label("");
     ContentControl statusBar = new();
     TextBox? search;
-    static readonly IBrush Accent = Brush.Parse("#4165DC");
-    static readonly IBrush Tint = Brush.Parse("#10828DAA");
-    static readonly IBrush Line = Brush.Parse("#31828DAA");
+    static readonly IBrush Accent = Brush.Parse("#45494D");
+    static readonly IBrush Tint = Brush.Parse("#10939597");
+    static readonly IBrush Line = Brush.Parse("#38939597");
+    // Neutral selection is independent of address state. Translucent tints adapt to both themes.
+    static readonly IBrush Selection = Brush.Parse("#59939597");
+    static readonly IBrush Outline = Brush.Parse("#858789");
+    static readonly IBrush[] StateBrushes =
+    [
+        Brush.Parse("#13939597"), // available
+        Brush.Parse("#395794D5"), // assigned
+        Brush.Parse("#55F5DF4D"), // reserved
+        Brush.Parse("#40987AC4"), // DHCP
+        Brush.Parse("#6887898C"), // network
+        Brush.Parse("#59E67B65"), // broadcast
+        Brush.Parse("#5636A9A0")  // gateway
+    ];
+
+    static void StyleSelection(DataGrid grid)
+    {
+        foreach (var state in new[] { "Selected", "SelectedHovered", "SelectedUnfocused", "SelectedHoveredUnfocused" })
+        {
+            grid.Resources[$"DataGridRow{state}BackgroundBrush"] = Selection;
+            grid.Resources[$"DataGridRow{state}BackgroundOpacity"] = 1d;
+        }
+        grid.Resources["DataGridCellFocusVisualPrimaryBrush"] = Outline;
+        grid.Resources["DataGridCellFocusVisualSecondaryBrush"] = Brushes.Transparent;
+    }
+
     static readonly KeyModifiers Mod = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
     internal async Task StartAsync(string? document)

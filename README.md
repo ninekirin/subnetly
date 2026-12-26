@@ -1,10 +1,10 @@
 # Subnetly 0.12.2
 
-[下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest) · [源代码](https://github.com/ninekirin/subnetly)
+[下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
 A lightweight, modern IP address management tool.
 
-**Simplify your address space.** · Powered by Kirin
+**Simplify your address space.**   Powered by Kirin
 
 ## 开发与启动
 

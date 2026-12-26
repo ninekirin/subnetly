@@ -134,13 +134,13 @@ public partial class MainWindow
             foreach (var (item, button) in buttons)
             {
                 var active = item == group;
-                button.Background = active ? Brush.Parse("#384165DC") : Tint;
+                button.Background = active ? Selection : Tint;
                 button.Content = (active ? "✓  " : "") + GroupName(item);
                 button.FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal;
             }
             heading.Text = GroupName(group);
             subnets.Content = ReorderList(group.Subnets, subnet => Box(Label(
-                string.IsNullOrWhiteSpace(subnet.Name) ? subnet.Net.ToString() : $"{subnet.Name}   ·   {subnet.Net}"), 8));
+                string.IsNullOrWhiteSpace(subnet.Name) ? subnet.Net.ToString() : $"{subnet.Name}    {subnet.Net}"), 8));
         }
         var groupList = ReorderList(groups, group =>
         {

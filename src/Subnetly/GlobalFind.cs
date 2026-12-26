@@ -55,7 +55,7 @@ public partial class MainWindow
                     Build();
                     Inspect(s, item, false);
                 });
-                button.Content = Label($"{item.IP}    {item.Host}    {s.Folder}  ·  {s.Name}    {s.Net}    {T(Kind(s, item))}");
+                button.Content = Label($"{item.IP}    {item.Host}    {s.Folder}    {s.Name}    {s.Net}    {T(Kind(s, item))}");
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 results.Children.Add(button);
             }

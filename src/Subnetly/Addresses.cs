@@ -12,7 +12,6 @@ namespace Subnetly;
 public partial class MainWindow
 {
     static readonly string[] States = Enum.GetNames<State>();
-    static readonly string[] Colors = ["#25828DAA", "#6136B68D", "#69EFAD37", "#635883EF", "#828B91A3", "#87916BCB", "#8881C9DB"];
     static string Kind(Subnet s, Entry e)
     {
         if (e.Address == s.Router) return "Gateway";
@@ -28,14 +27,14 @@ public partial class MainWindow
         var n = s.Net;
         var used = vm.Data.Used(s);
         footer = Label("");
-        footer.Text = $"{T("Used")}  {used}/{n.Usable}  ·  {(double)used / n.Usable:P1}      {T("Available")}  {n.Usable - used}";
+        footer.Text = $"{T("Used")}  {used}/{n.Usable}    {(double)used / n.Usable:P1}      {T("Available")}  {n.Usable - used}";
         var input = search = new TextBox { Width = 190, Watermark = T("Search"), Text = vm.Query };
         var filter = new ComboBox { ItemsSource = States.Prepend("All").Select(T).ToArray(), SelectedIndex = vm.Filter is State f ? (int)f + 1 : 0, Width = 125 };
         var legend = new WrapPanel();
         string[] names = [.. States, "Network", "Broadcast", "Gateway"];
         for (int i = 0; i < names.Length; i++)
         {
-            var chip = Row(new Border { Background = Brush.Parse(Colors[i]), Width = 12, Height = 12, CornerRadius = new(3) }, Label(T(names[i]), 12));
+            var chip = Row(new Border { Background = StateBrushes[i], Width = 12, Height = 12, CornerRadius = new(3) }, Label(T(names[i]), 12));
             chip.Margin = new(0, 2, 13, 2);
             legend.Children.Add(chip);
         }
@@ -142,7 +141,7 @@ public partial class MainWindow
                 label.HorizontalAlignment = HorizontalAlignment.Center;
                 var cell = new Button
                 {
-                    Background = Brush.Parse(Colors[index]),
+                    Background = StateBrushes[index],
                     CornerRadius = new(5),
                     Margin = new(1.5),
                     Padding = new(0),
@@ -155,15 +154,15 @@ public partial class MainWindow
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
-                cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
-                cell.PointerExited += (_, _) => cell.BorderBrush = selectedCell == cell ? Accent : null;
+                cell.PointerEntered += (_, _) => cell.BorderBrush = Outline;
+                cell.PointerExited += (_, _) => cell.BorderBrush = selectedCell == cell ? Outline : null;
                 ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, MacVendor.Lookup(entry.Mac), entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
                 bool editable = n.Contains(entry.Address);
                 cell.Click += (_, _) =>
                 {
                     if (selectedCell != null) selectedCell.BorderBrush = null;
                     selectedCell = cell;
-                    cell.BorderBrush = Accent;
+                    cell.BorderBrush = Outline;
                     if (inspector.Content != null && editingAddress != entry.Address) Inspect(s, entry, false);
                 };
                 cell.DoubleTapped += (_, _) => Inspect(s, entry, true);
@@ -253,7 +252,7 @@ public partial class MainWindow
                 if (vm.Compact && !vm.Visible().Any(row => row.Address == e.Address)) ShowAddresses();
                 else refreshTable(e.Address);
                 var used = vm.Data.Used(s);
-                footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}  ·  {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
+                footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}    {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
             }
             else
             {

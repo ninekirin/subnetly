@@ -32,7 +32,7 @@ public partial class MainWindow
             var extra = item.Values();
             Cells = [item.IP, item.Mac, item.Host, T(Kind(subnet, item)), item.Port, item.Description, .. fields.Select(f => extra.GetValueOrDefault(f.Name, ""))];
             int color = item.Address == subnet.Router ? 6 : !subnet.Net.Contains(item.Address) ? item.Address == subnet.Net.Start ? 4 : 5 : (int)item.Status;
-            Tint = Brush.Parse(Colors[color]);
+            Tint = StateBrushes[color];
             OnPropertyChanged(nameof(Tint));
             OnPropertyChanged(nameof(Cells));
             OnPropertyChanged(nameof(VendorHint));
@@ -67,6 +67,7 @@ public partial class MainWindow
             HorizontalGridLinesBrush = Line,
             VerticalGridLinesBrush = Line
         };
+        StyleSelection(table);
         string[] keys = [.. standardColumns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
@@ -165,7 +166,7 @@ public partial class MainWindow
         {
             var selected = Selected();
             if (selected.Length == 0) return;
-            Form("Batch", Stack(Label(T("BatchAsk")), Label($"{subnet.Net}    ·    {selected.Length}", 16, true)),
+            Form("Batch", Stack(Label(T("BatchAsk")), Label($"{subnet.Net}    {selected.Length}", 16, true)),
                 () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release");
         }
         var batch = Btn("Batch", Release);

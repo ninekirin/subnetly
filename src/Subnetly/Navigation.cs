@@ -98,7 +98,7 @@ public partial class MainWindow
             inspector.Content = null;
             foreach (var (item, button) in visible)
             {
-                button.Background = item.Id == subnet.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
+                button.Background = item.Id == subnet.Id ? Selection : Brushes.Transparent;
                 if (item.Id != subnet.Id) continue;
                 button.Focus();
                 button.BringIntoView();
@@ -134,7 +134,7 @@ public partial class MainWindow
                     b.Content = s.Name == "" ? Label(s.Net.ToString(), 14, true) : Stack(Label(s.Name, 14, true), Label(s.Net.ToString(), 12));
                     if (b.Content is StackPanel lines) lines.Spacing = 2;
                     b.HorizontalAlignment = HorizontalAlignment.Stretch;
-                    b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
+                    b.Background = s.Id == vm.Current?.Id ? Selection : Brushes.Transparent;
                     b.ContextMenu = Actions(group.Key, s);
                     list.Children.Add(b);
                 }

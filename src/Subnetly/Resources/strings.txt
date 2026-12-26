@@ -171,7 +171,7 @@ NoSheetValue|Unspecified|未填写|未填寫|未填寫
 ExcelMode|Workbook layout|导出方式|匯出方式|匯出方式
 OneSheet|Single worksheet|单表汇总|單表匯總|單表彙整
 MergeSheets|Group rows by column value|按列值合并工作表|按欄值合併工作表|依欄位值合併工作表
-FullWorkbook|Full workbook · one sheet per subnet|完整工作簿 · 每个子网一张表|完整活頁簿 · 每個子網一張表|完整活頁簿 · 每個子網路一張表
+FullWorkbook|Full workbook (one sheet per subnet)|完整工作簿（每个子网一张表）|完整活頁簿（每個子網一張表）|完整活頁簿（每個子網路一張表）
 ReportHint|Exports saved addresses only. Choose Full workbook to preserve subnet settings and field choices.|仅导出已保存的地址。若要保留子网配置和参数选项，请选择完整工作簿。|只匯出已儲存的位址。要保留子網設定和參數選項，請選擇完整活頁簿。|只匯出已儲存的位址。若要保留子網路設定和參數選項，請選擇完整活頁簿。
 ReportName|Worksheet name|工作表名称|工作表名稱|工作表名稱
 ReportColumns|Columns to export|导出列|匯出欄位|匯出欄位
