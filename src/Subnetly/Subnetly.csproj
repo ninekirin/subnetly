@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets/Subnetly.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>
     <Version>0.7.1</Version>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,6 +12,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources/strings.txt" />
     <EmbeddedResource Include="Assets/Subnetly.icns" />
+    <EmbeddedResource Include="Assets/Window.png" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
     <InternalsVisibleTo Include="Subnetly.Tests" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />

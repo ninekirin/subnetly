@@ -25,6 +25,11 @@ public partial class MainWindow : Window
     public MainWindow(Workspace workspace)
     {
         vm = workspace;
+        if (OperatingSystem.IsWindows())
+        {
+            using var icon = typeof(MainWindow).Assembly.GetManifestResourceStream("Subnetly.Assets.Window.png")!;
+            Icon = new WindowIcon(icon);
+        }
         DataContext = vm;
         Width = 1220; Height = 870; MinWidth = 860; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
