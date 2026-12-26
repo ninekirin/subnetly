@@ -236,36 +236,27 @@ NatBoth|Both standards|两种标准|兩種標準|兩種標準
 Nat3489|RFC 3489|RFC 3489|RFC 3489|RFC 3489
 Nat5780|RFC 5780|RFC 5780|RFC 5780|RFC 5780
 NatHint|Hostname or IPv4 address, default port 3478|域名或 IPv4 地址，默认端口 3478|網域名稱或 IPv4 位址，預設連接埠 3478|網域名稱或 IPv4 位址，預設連接埠 3478
-NatInvalid|Enter a hostname or IPv4 address, optionally followed by a colon and port (1–65535).|请输入域名或 IPv4 地址。指定端口时请用英文冒号分隔，端口范围为 1–65535。|請輸入網域名稱或 IPv4 位址。指定連接埠時請用半形冒號分隔，範圍為 1–65535。|請輸入網域名稱或 IPv4 位址。指定連接埠時請用半形冒號分隔，範圍為 1–65535。
+NatInvalid|Invalid server or port|服务器地址或端口无效|伺服器位址或連接埠無效|伺服器位址或連接埠無效
 NatStart|Start test|开始检测|開始測試|開始測試
-NatInfo|Uses IPv4 over UDP. The selected STUN server sees your outgoing IP address and port.|使用 IPv4 和 UDP，所选 STUN 服务器会收到本机的出口 IP 和端口。|使用 IPv4 和 UDP，所選 STUN 伺服器會收到本機的出口 IP 和連接埠。|使用 IPv4 和 UDP，所選 STUN 伺服器會收到本機的對外 IP 和連接埠。
 NatResolving|Resolving STUN server…|正在解析 STUN 服务器…|正在解析 STUN 伺服器…|正在解析 STUN 伺服器…
 NatTesting|Testing {0}…|正在检测 {0}…|正在測試 {0}…|正在測試 {0}…
 NatCancelled|Test cancelled|已取消检测|已取消測試|已取消測試
-NatDns|No IPv4 address found. Check the server name and DNS.|无法解析 IPv4 地址，请检查服务器名称和 DNS。|無法解析 IPv4 位址，請檢查伺服器名稱和 DNS。|無法解析 IPv4 位址，請檢查伺服器名稱和 DNS。
-NatNetwork|UDP connection failed. Check the network and server port.|UDP 通信失败，请检查网络和服务器端口。|UDP 通訊失敗，請檢查網絡和伺服器連接埠。|UDP 通訊失敗，請檢查網路和伺服器連接埠。
-NatTimeout|No STUN reply. Try another server or check UDP connectivity.|未收到 STUN 响应，请更换服务器或检查 UDP 连接。|未收到 STUN 回應，請更換伺服器或檢查 UDP 連線。|未收到 STUN 回應，請更換伺服器或檢查 UDP 連線。
-NatUnsupported|The server did not provide the required STUN data. Try another server.|服务器未返回此标准所需的 STUN 信息，请尝试其他服务器。|伺服器未傳回此標準所需的 STUN 資料，請嘗試其他伺服器。|伺服器未傳回此標準所需的 STUN 資訊，請嘗試其他伺服器。
-NatPartial|Some requests timed out. Results are incomplete.|部分请求超时，仅显示已确认的结果。|部分要求逾時，僅顯示已確認的結果。|部分要求逾時，僅顯示已確認的結果。
 NatLocal|Local endpoint|本机地址和端口|本機位址和連接埠|本機位址和連接埠
 NatMapped|Mapped endpoint|出口地址和端口|出口位址和連接埠|對外位址和連接埠
 NatType|NAT type|NAT 类型|NAT 類型|NAT 類型
-NatOpen|Open Internet|公网直连|公網直連|公網直連
-NatFirewall|Symmetric UDP firewall|对称型 UDP 防火墙|對稱型 UDP 防火牆|對稱型 UDP 防火牆
-NatFullCone|Full cone NAT|完全锥型 NAT|完全錐型 NAT|完全錐型 NAT
-NatRestricted|Restricted cone NAT|地址限制锥型 NAT|位址限制錐型 NAT|位址限制錐型 NAT
-NatPortRestricted|Port-restricted cone NAT|端口限制锥型 NAT|連接埠限制錐型 NAT|連接埠限制錐型 NAT
-NatSymmetric|Symmetric NAT|对称型 NAT|對稱型 NAT|對稱型 NAT
+NatOpen|Open Internet|Open Internet|Open Internet|Open Internet
+NatFirewall|Symmetric UDP Firewall|Symmetric UDP Firewall|Symmetric UDP Firewall|Symmetric UDP Firewall
+NatFullCone|Full Cone NAT|Full Cone NAT|Full Cone NAT|Full Cone NAT
+NatRestricted|Restricted Cone NAT|Restricted Cone NAT|Restricted Cone NAT|Restricted Cone NAT
+NatPortRestricted|Port Restricted Cone NAT|Port Restricted Cone NAT|Port Restricted Cone NAT|Port Restricted Cone NAT
+NatSymmetric|Symmetric NAT|Symmetric NAT|Symmetric NAT|Symmetric NAT
 NatMapping|Mapping|映射行为|映射行為|映射行為
 NatFiltering|Filtering|过滤行为|過濾行為|過濾行為
-NatIndependent|Endpoint-independent|与目标端点无关|與目標端點無關|與目標端點無關
-NatAddress|Address-dependent|依赖目标地址|取決於目標位址|取決於目標位址
-NatAddressPort|Address and port-dependent|依赖目标地址和端口|取決於目標位址和連接埠|取決於目標位址和連接埠
-NatNoAlternate|No usable alternate address. Only the mapped endpoint is available.|服务器没有提供可用的备用地址，仅获取到出口地址和端口。|伺服器未提供可用的備用位址，僅取得出口位址和連接埠。|伺服器未提供可用的備用位址，僅取得對外位址和連接埠。
-NatChangeRejected|The server did not switch reply endpoints as requested. Filtering is unknown.|服务器未按要求切换响应地址，无法判断过滤行为。|伺服器未按要求切換回應位址，無法判斷過濾行為。|伺服器未按要求切換回應位址，無法判斷過濾行為。
 NatAuto|Automatic selection|自动选择|自動選擇|自動選擇
-NatAutoInfo|Tests up to four built-in servers over IPv4 UDP. Each contacted server sees your outgoing IP and port.|通过 IPv4 UDP 最多尝试 4 台内置服务器。参与检测的服务器会收到本机出口 IP 和端口。|透過 IPv4 UDP 最多嘗試 4 台內置伺服器。參與測試的伺服器會收到本機出口 IP 和連接埠。|透過 IPv4 UDP 最多嘗試 4 台內建伺服器。參與測試的伺服器會收到本機對外 IP 和連接埠。
-NatLimit|Automatic testing reached the 40-second limit. Check UDP connectivity or choose a server manually.|自动检测已达到 40 秒时限，请检查 UDP 连接或手动选择服务器。|自動測試已達 40 秒時限，請檢查 UDP 連線或手動選擇伺服器。|自動測試已達 40 秒時限，請檢查 UDP 連線或手動選擇伺服器。
-NatTranslation|Address translation|地址转换|位址轉換|位址轉換
-NatTranslated|NAT detected|检测到 NAT|偵測到 NAT|偵測到 NAT
-NatUnchanged|No translation observed|未观察到地址转换|未觀察到位址轉換|未觀察到位址轉換
+NatFailed|Test failed|检测失败|測試失敗|測試失敗
+NatIndependentMapping|Endpoint-Independent Mapping|Endpoint-Independent Mapping|Endpoint-Independent Mapping|Endpoint-Independent Mapping
+NatIndependentFiltering|Endpoint-Independent Filtering|Endpoint-Independent Filtering|Endpoint-Independent Filtering|Endpoint-Independent Filtering
+NatAddressMapping|Address-Dependent Mapping|Address-Dependent Mapping|Address-Dependent Mapping|Address-Dependent Mapping
+NatAddressFiltering|Address-Dependent Filtering|Address-Dependent Filtering|Address-Dependent Filtering|Address-Dependent Filtering
+NatAddressPortMapping|Address and Port-Dependent Mapping|Address and Port-Dependent Mapping|Address and Port-Dependent Mapping|Address and Port-Dependent Mapping
+NatAddressPortFiltering|Address and Port-Dependent Filtering|Address and Port-Dependent Filtering|Address and Port-Dependent Filtering|Address and Port-Dependent Filtering

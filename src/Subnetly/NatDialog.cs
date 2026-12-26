@@ -24,24 +24,28 @@ public partial class MainWindow
         panel.Spacing = 6;
         void Fact(string key, string value, bool bold = false)
         {
+            var row = new Grid { ColumnDefinitions = new("138,*"), ColumnSpacing = 8 };
             var name = Label(T(key));
-            name.Width = 148;
             name.Opacity = .76;
-            panel.Children.Add(Row(name, new SelectableTextBlock
+            var result = new SelectableTextBlock
             {
                 Text = value,
+                TextWrapping = TextWrapping.Wrap,
                 FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal
-            }));
+            };
+            Grid.SetColumn(result, 1);
+            row.Children.Add(name);
+            row.Children.Add(result);
+            panel.Children.Add(row);
         }
-        if (report.Type != null) Fact("NatType", T($"Nat{report.Type}"), true);
-        if (report.Mapping != null) Fact("NatMapping", T($"Nat{report.Mapping}"), true);
-        if (report.Filtering != null) Fact("NatFiltering", T($"Nat{report.Filtering}"), true);
-        if (report.Local != null && report.Mapped != null && report.Type == null && report.Mapping == null)
-            Fact("NatTranslation", T(report.Local.Equals(report.Mapped) ? "NatUnchanged" : "NatTranslated"), true);
-        if (report.Local != null) Fact("NatLocal", report.Local.ToString());
-        if (report.Mapped != null) Fact("NatMapped", report.Mapped.ToString());
-        if (report.Issue != null)
-            panel.Children.Add(new TextBlock { Text = T($"Nat{report.Issue}"), TextWrapping = TextWrapping.Wrap, FontSize = 13 });
+        if (protocol == NatProtocol.Rfc3489) Fact("NatType", T($"Nat{report.Type}"), true);
+        else
+        {
+            Fact("NatMapping", T($"Nat{report.Mapping}Mapping"), true);
+            Fact("NatFiltering", T($"Nat{report.Filtering}Filtering"), true);
+        }
+        Fact("NatLocal", report.Local!.ToString());
+        Fact("NatMapped", report.Mapped!.ToString());
         return Box(panel);
     }
 
@@ -71,8 +75,7 @@ public partial class MainWindow
         var results = Stack();
         var status = new TextBlock { IsVisible = false, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         var progress = new ProgressBar { Height = 4, IsVisible = false };
-        var note = new TextBlock { Text = T("NatAutoInfo"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = .75 };
-        var body = Stack(choices, custom, note);
+        var body = Stack(choices, custom);
         var dialog = Dialog("NatTester", body, 570);
         CancellationTokenSource? running = null;
         var start = Btn("NatStart", () => { }, true);
@@ -97,7 +100,6 @@ public partial class MainWindow
         server.SelectionChanged += (_, _) =>
         {
             custom.IsVisible = server.SelectedIndex == 1;
-            note.Text = T(server.SelectedIndex == 0 ? "NatAutoInfo" : "NatInfo");
             Reset();
             if (custom.IsVisible) custom.Focus();
         };
@@ -122,16 +124,16 @@ public partial class MainWindow
             cancel.IsVisible = progress.IsIndeterminate = progress.IsVisible = true;
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
             if (automatic) budget.CancelAfter(TimeSpan.FromSeconds(40));
+            NatProtocol[] protocols = standard.SelectedIndex switch
+            {
+                1 => [NatProtocol.Rfc3489],
+                2 => [NatProtocol.Rfc5780],
+                _ => [NatProtocol.Rfc3489, NatProtocol.Rfc5780]
+            };
+            var slots = protocols.ToDictionary(p => p, _ => new ContentControl { IsVisible = false });
+            foreach (var slot in slots.Values) results.Children.Add(slot);
             try
             {
-                NatProtocol[] protocols = standard.SelectedIndex switch
-                {
-                    1 => [NatProtocol.Rfc3489],
-                    2 => [NatProtocol.Rfc5780],
-                    _ => [NatProtocol.Rfc3489, NatProtocol.Rfc5780]
-                };
-                var slots = protocols.ToDictionary(p => p, _ => new ContentControl { IsVisible = false });
-                foreach (var slot in slots.Values) results.Children.Add(slot);
                 void Starting(StunServer host, NatProtocol? protocol)
                 {
                     var stage = protocol == null ? T("NatResolving") : string.Format(T("NatTesting"), ProtocolName(protocol.Value));
@@ -145,11 +147,21 @@ public partial class MainWindow
                 }
                 await NatSession.Run(automatic ? StunServer.Candidates() : [chosen!], protocols, test,
                     Starting, Display, budget.Token);
-                status.IsVisible = false;
             }
-            catch (OperationCanceledException) { Status(T(token.IsCancellationRequested ? "NatCancelled" : "NatLimit")); }
+            catch (OperationCanceledException) when (budget.IsCancellationRequested) { }
             finally
             {
+                if (token.IsCancellationRequested) Status(T("NatCancelled"));
+                else
+                {
+                    status.IsVisible = false;
+                    foreach (var (protocol, slot) in slots)
+                    {
+                        if (slot.IsVisible) continue;
+                        slot.Content = Box(Row(Label(ProtocolName(protocol), 15, true), Label(T("NatFailed"))));
+                        slot.IsVisible = true;
+                    }
+                }
                 running = null;
                 choices.IsEnabled = custom.IsEnabled = start.IsVisible = true;
                 cancel.IsVisible = progress.IsIndeterminate = progress.IsVisible = false;

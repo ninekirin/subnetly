@@ -32,10 +32,13 @@ public class NatDialogTests
 
                 var calls = new List<(IPEndPoint, NatProtocol)>();
                 var hold = false;
+                var partial = false;
                 window.ShowNatTester(async (ep, protocol, ct) =>
                 {
                     calls.Add((ep, protocol));
                     if (hold) await Task.Delay(Timeout.Infinite, ct);
+                    if (partial && protocol == NatProtocol.Rfc5780)
+                        return new(ep, ep, Mapping: Behavior.Address, Issue: NatIssue.Partial);
                     return protocol == NatProtocol.Rfc3489 ? new(ep, ep, NatType.Open) :
                         new(ep, ep, Mapping: Behavior.Independent, Filtering: Behavior.AddressPort);
                 });
@@ -59,8 +62,14 @@ public class NatDialogTests
                 Click("NatStart");
                 var endpoint = new IPEndPoint(IPAddress.Loopback, 45678);
                 Assert.Equal([(endpoint, NatProtocol.Rfc3489), (endpoint, NatProtocol.Rfc5780)], calls);
-                foreach (var key in new[] { "NatOpen", "NatIndependent", "NatAddressPort" })
-                    Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == T(key));
+                foreach (var value in new[] { "Open Internet", "Endpoint-Independent Mapping", "Address and Port-Dependent Filtering" })
+                    Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == value);
+                partial = true;
+                Click("NatStart");
+                Assert.Single(controls.OfType<TextBlock>(), t => t.Text == T("NatFailed"));
+                Assert.Equal(3, controls.OfType<SelectableTextBlock>().Count());
+                Assert.Contains(controls.OfType<SelectableTextBlock>(), t => t.Text == "Open Internet");
+                Assert.DoesNotContain(controls.OfType<TextBlock>(), t => t.Text == T("NatMapping"));
                 lists[1].SelectedIndex = 2;
                 Assert.Empty(controls.OfType<SelectableTextBlock>());
                 hold = true;

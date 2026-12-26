@@ -52,9 +52,22 @@ public class NatSessionTests
                 _ => throw new SocketException()
             };
         await NatSession.Run(Servers, [NatProtocol.Rfc5780], Test, (_, _) => { }, (_, _, r) => results.Add(r), default);
-        var best = Assert.Single(results);
-        Assert.Equal(Behavior.Address, best.Mapping);
-        Assert.Null(best.Filtering);
+        Assert.Empty(results);
+    }
+
+    [Fact]
+    public async Task BindingOnlyAndMissingFieldsAreRetriedEvenWithoutAnErrorCode()
+    {
+        var calls = new List<int>();
+        Task<NatReport> Test(IPEndPoint ep, NatProtocol protocol, CancellationToken token)
+        {
+            calls.Add(ep.Port);
+            return Task.FromResult(protocol == NatProtocol.Rfc3489
+                ? new NatReport(ep, ep) : new NatReport(ep, ep, Mapping: Behavior.AddressPort));
+        }
+        await NatSession.Run(Servers, Both, Test, (_, _) => { },
+            (_, _, _) => Assert.Fail("A binding or a mapping alone is not a classification"), default);
+        Assert.Equal([3401, 3401, 3402, 3402, 3403, 3403], calls);
     }
 
     [Fact]

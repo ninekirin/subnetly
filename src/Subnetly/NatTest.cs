@@ -5,7 +5,7 @@ namespace Subnetly;
 
 internal enum NatType { Open, Firewall, FullCone, Restricted, PortRestricted, Symmetric }
 internal enum Behavior { Independent, Address, AddressPort }
-internal enum NatIssue { Timeout, Unsupported, Network, Partial, NoAlternate, ChangeRejected, Dns }
+internal enum NatIssue { Timeout, Unsupported, Network, Partial, NoAlternate, ChangeRejected }
 internal record NatReport(IPEndPoint? Local, IPEndPoint? Mapped = null, NatType? Type = null,
     Behavior? Mapping = null, Behavior? Filtering = null, NatIssue? Issue = null);
 
