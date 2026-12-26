@@ -31,3 +31,13 @@ public class IterationTests : IDisposable
         Assert.Equal("AP", db.Parameters().Single().Options.Single());
     }
 }
+
+public class MacTests
+{
+    [Theory]
+    [InlineData("aabbccDDeeff")]
+    [InlineData("aabb.ccdd.eeff")]
+    [InlineData("AA-BB-CC-DD-EE-FF")]
+    [InlineData("aa:bb:cc:dd:ee:ff")]
+    public void Canonical(string input) => Assert.Equal("AA:BB:CC:DD:EE:FF", MacAddress.Normalize(input));
+}

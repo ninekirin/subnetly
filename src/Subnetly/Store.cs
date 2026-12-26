@@ -118,7 +118,7 @@ public sealed partial class Store : IDisposable
             Execute("DELETE FROM entries WHERE subnet=@p0 AND ip=@p1", s.Id, e.Address);
         else
             Execute("INSERT OR REPLACE INTO entries VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",
-                s.Id, e.Address, (int)e.Status, e.Host, e.Mac, e.Description, e.Port, e.Extra);
+                s.Id, e.Address, (int)e.Status, e.Host, MacAddress.Normalize(e.Mac), e.Description, e.Port, e.Extra);
     }
 
     public long Used(Subnet s) => Scalar("SELECT count(*) FROM entries WHERE subnet=@p0 AND status<>0 AND ip<>@p1",
@@ -128,13 +128,17 @@ public sealed partial class Store : IDisposable
     {
         using var cmd = Command("SELECT * FROM entries WHERE subnet=@p0 AND ip BETWEEN @p1 AND @p2 ORDER BY ip", s.Id, first, last);
         using var r = cmd.ExecuteReader();
-        while (r.Read()) yield return new(r.GetInt64(1), (State)r.GetInt32(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetString(6), r.GetString(7));
+        while (r.Read()) yield return new(r.GetInt64(1), (State)r.GetInt32(2), r.GetString(3), MacAddress.Normalize(r.GetString(4)), r.GetString(5), r.GetString(6), r.GetString(7));
     }
 
-    public void Import(Subnet s, IEnumerable<Entry> rows)
+    public void Import(Subnet s, IEnumerable<Entry> rows, bool preserveDetails = false)
     {
         using var tx = db.BeginTransaction();
-        foreach (var e in rows) Save(s, e);
+        foreach (var e in rows)
+        {
+            var prior = preserveDetails ? Entries(s, e.Address, e.Address).FirstOrDefault() : null;
+            Save(s, prior == null ? e : e with { Port = prior.Port, Extra = prior.Extra });
+        }
         tx.Commit();
     }
 
