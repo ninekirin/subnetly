@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Subnetly;
 
-public record Preferences(string Language = "", int Theme = 0, string FileName = "")
+public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false)
 {
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Subnetly");
     static string Config => Path.Combine(Home, "settings.json");
@@ -19,7 +19,18 @@ public record Preferences(string Language = "", int Theme = 0, string FileName =
 public partial class Workspace : ObservableObject, IDisposable
 {
     public Preferences Options { get; private set; } = new();
-    public Store Data { get; private set; } = null!;
+    Store? active;
+    public Store Data => active ?? throw new InvalidOperationException();
+    public bool IsOpen => active != null;
+    public void CloseFile()
+    {
+        Options = Options with { Closed = true, FileName = "" };
+        if (active?.Path == shownPath) Options.Save();
+        active?.Dispose();
+        active = null;
+        Select(null);
+    }
+    string? shownPath;
     public bool OpenFailed { get; }
     [ObservableProperty] private Subnet? current;
     [ObservableProperty] private long page;
@@ -31,7 +42,7 @@ public partial class Workspace : ObservableObject, IDisposable
 
     public Workspace(Store store)
     {
-        Data = store;
+        active = store;
         Select(store.Subnets().FirstOrDefault());
     }
 
@@ -39,6 +50,7 @@ public partial class Workspace : ObservableObject, IDisposable
     {
         Options = Preferences.Load();
         Texts.Language = Options.Language;
+        if (Options.Closed) return;
         if (Options.FileName.Length > 0)
         {
             try { Open(new Store(Options.FileName)); return; }
@@ -56,9 +68,9 @@ public partial class Workspace : ObservableObject, IDisposable
     public void Open(Store db)
     {
         var first = db.Subnets().FirstOrDefault();
-        Data?.Dispose();
-        Data = db;
-        Options = Options with { FileName = db.Path };
+        active?.Dispose();
+        active = db; shownPath = db.Path;
+        Options = Options with { FileName = db.Path, Closed = false };
         Select(first);
         Options.Save();
     }
@@ -115,5 +127,5 @@ public partial class Workspace : ObservableObject, IDisposable
         }
     }
 
-    public void Dispose() => Data.Dispose();
+    public void Dispose() => active?.Dispose();
 }

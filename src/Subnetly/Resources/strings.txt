@@ -107,3 +107,6 @@ Bonjour|Bonjour|Bonjour|Bonjour|Bonjour
 SearchCommand|Find address|查找地址|尋找位址|尋找位址
 NetworkPermission|Subnetly uses Bonjour and checks known devices on the selected network.|Subnetly 使用 Bonjour 查找所选网络中的设备，并检查已知设备的响应。|Subnetly 使用 Bonjour 尋找所選網絡中的裝置，並檢查已知裝置的回應。|Subnetly 使用 Bonjour 尋找所選網路中的裝置，並檢查已知裝置的回應。
 AutoCidr|Group sparse ranges automatically (/18–/24)|自动合并稀疏网段（/18–/24）|自動合併稀疏網段（/18–/24）|自動合併稀疏網段（/18–/24）
+CloseFile|Close file|关闭文件|關閉檔案|關閉檔案
+NoFile|No file open|未打开文件|未開啟檔案|未開啟檔案
+Drag|Drag to reorder|拖动调整顺序|拖曳調整順序|拖曳調整順序

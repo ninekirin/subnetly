@@ -17,8 +17,10 @@ public partial class MainWindow
 
     void UpdateHistory()
     {
-        undoButton.IsEnabled = vm.Data.CanUndo;
-        redoButton.IsEnabled = vm.Data.CanRedo;
+        undoButton.IsEnabled = vm.IsOpen && vm.Data.CanUndo;
+        redoButton.IsEnabled = vm.IsOpen && vm.Data.CanRedo;
+        undoButton.Opacity = undoButton.IsEnabled ? 1 : 0.26;
+        redoButton.Opacity = redoButton.IsEnabled ? 1 : 0.26;
         RefreshNativeCommands();
     }
 
@@ -76,7 +78,7 @@ public partial class MainWindow
         menuBar = bar;
     }
 
-    static readonly string[] FileKeys = ["New", "Open", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
+    static readonly string[] FileKeys = ["New", "Open", "CloseFile", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
     void Sidebar(DockPanel side)
     {
         bool sameFile = shownStore == vm.Data;
@@ -91,6 +93,55 @@ public partial class MainWindow
         void Render()
         {
             list.Children.Clear();
+            var targets = new List<(Control Row, string Group, long? Id)>();
+            void AddRow(Control content, string folder, long? id)
+            {
+                var row = new DockPanel();
+                var grip = new Border
+                {
+                    Width = 21,
+                    Background = Brushes.Transparent,
+                    Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
+                    Child = new PathIcon { Width = 9, Height = 15, Opacity = .55, Data = Geometry.Parse("M0 0h3v3h-3z M6 0h3v3h-3z M0 6h3v3h-3z M6 6h3v3h-3z M0 12h3v3h-3z M6 12h3v3h-3z") }
+                };
+                ToolTip.SetTip(grip, T("Drag"));
+                Attach(row, grip, Dock.Left);
+                row.Children.Add(content);
+                targets.Add((row, folder, id));
+                list.Children.Add(row);
+                Control? highlighted = null;
+                void Reset() { if (highlighted != null) highlighted.Opacity = 1; highlighted = null; row.Opacity = 1; }
+                grip.PointerPressed += (_, e) => { if (e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) { e.Pointer.Capture(grip); row.Opacity = .45; } };
+                grip.PointerCaptureLost += (_, _) => Reset();
+                grip.PointerMoved += (_, e) =>
+                {
+                    if (e.Pointer.Captured != grip) return;
+                    var y = e.GetPosition(list).Y;
+                    var dest = targets.Where(t => id == null ? t.Id == null : t.Id != null && t.Group == folder).LastOrDefault(t => t.Row.Bounds.Top <= y);
+                    if (highlighted != null) highlighted.Opacity = 1;
+                    highlighted = dest.Row;
+                    if (highlighted != null) highlighted.Opacity = .6;
+                    if (sidebarScroll != null)
+                    {
+                        var pos = e.GetPosition(sidebarScroll).Y;
+                        sidebarScroll.Offset += new Vector(0, pos < 24 ? -18 : pos > sidebarScroll.Bounds.Height - 24 ? 18 : 0);
+                    }
+                };
+                grip.PointerReleased += (_, e) =>
+                {
+                    if (e.Pointer.Captured != grip) return;
+                    var target = targets.FirstOrDefault(t => t.Row == highlighted);
+                    e.Pointer.Capture(null);
+                    if (target.Row == null || target.Row == row) return;
+                    var groups = all.GroupBy(s => s.Folder).Select(g => g.ToList()).ToList();
+                    static void Move<T>(List<T> rows, int from, int to) { var item = rows[from]; rows.RemoveAt(from); rows.Insert(to, item); }
+                    int index = groups.FindIndex(g => g[0].Folder == folder);
+                    if (id == null) Move(groups, index, groups.FindIndex(g => g[0].Folder == target.Group));
+                    else { var items = groups[index]; Move(items, items.FindIndex(s => s.Id == id), items.FindIndex(s => s.Id == target.Id)); }
+                    try { vm.Data.Change(() => vm.Data.Reorder(groups.SelectMany(g => g))); sort = 0; RefreshSelection(); }
+                    catch (Exception ex) { Error(this, ex); }
+                };
+            }
             var groups = all.GroupBy(s => s.Folder);
             foreach (var group in sort == 1 ? groups.OrderBy(g => g.Key).AsEnumerable() : groups)
             {
@@ -98,7 +149,7 @@ public partial class MainWindow
                 if (!matches.Any()) continue;
                 var title = Label(group.Key == "" ? T("Ungrouped") : group.Key, 13, true);
                 var header = new Border { Child = title, Background = Brushes.Transparent, Padding = new(4), ContextMenu = Actions(group.Key, null) };
-                list.Children.Add(header);
+                AddRow(header, group.Key, null);
                 foreach (var s in sort switch { 1 => matches.OrderBy(s => s.Name), 2 => matches.OrderBy(s => s.Net.Start), _ => matches })
                 {
                     var b = Btn("Edit", () => { vm.Select(s); Build(); });
@@ -106,7 +157,7 @@ public partial class MainWindow
                     b.HorizontalAlignment = HorizontalAlignment.Stretch;
                     b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
                     b.ContextMenu = Actions(group.Key, s);
-                    list.Children.Add(b);
+                    AddRow(b, group.Key, s.Id);
                 }
             }
         }

@@ -13,6 +13,7 @@ public partial class MainWindow
     static readonly Dictionary<string, KeyGesture> Shortcuts = new()
     {
         ["New"] = new(Key.N, Mod | KeyModifiers.Shift),
+        ["CloseFile"] = new(Key.W, Mod),
         ["Open"] = new(Key.O, Mod),
         ["Add"] = new(Key.N, Mod),
         ["Save"] = new(Key.S, Mod),
@@ -61,10 +62,11 @@ public partial class MainWindow
 
     bool Enabled(string key) => key switch
     {
+        "Backup" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
         "Save" => inspector.Content != null && saveEditor != null,
         "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
-        "Undo" => vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
-        "Redo" => vm.Data.CanRedo || FocusManager?.GetFocusedElement() is TextBox { CanRedo: true },
+        "Undo" => vm.IsOpen && vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
+        "Redo" => vm.IsOpen && vm.Data.CanRedo || FocusManager?.GetFocusedElement() is TextBox { CanRedo: true },
         _ => true
     };
 
@@ -81,6 +83,7 @@ public partial class MainWindow
                 }
                 else Step(key == "Redo");
                 break;
+            case "CloseFile": vm.CloseFile(); Build(); break;
             case "Add": SubnetForm(null); break;
             case "Save": saveEditor?.Invoke(); break;
             case "Search": search?.Focus(); search?.SelectAll(); break;

@@ -91,12 +91,18 @@ public partial class MainWindow
                 int index = Array.IndexOf(names, kind);
                 var label = Label((entry.Address & 255).ToString(), 12, index >= 4);
                 label.HorizontalAlignment = HorizontalAlignment.Center;
-                var cell = new Border
+                var cell = new Button
                 {
                     Background = Brush.Parse(Colors[index]),
                     CornerRadius = new(5),
                     Margin = new(1.5),
-                    Child = vm.Table ? TableRow([entry.IP, entry.Host, entry.Mac, T(kind), entry.Port, entry.Description, .. fields.Select(f => values.GetValueOrDefault(f.Name, ""))]) : label,
+                    Padding = new(0),
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    HorizontalContentAlignment = vm.Table ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
+                    MinHeight = 0,
+                    MinWidth = 0,
+                    Content = vm.Table ? TableRow([entry.IP, entry.Host, entry.Mac, T(kind), entry.Port, entry.Description, .. fields.Select(f => values.GetValueOrDefault(f.Name, ""))]) : label,
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
@@ -104,7 +110,7 @@ public partial class MainWindow
                 cell.PointerExited += (_, _) => cell.BorderBrush = null;
                 ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
                 bool editable = n.Contains(entry.Address);
-                cell.Tapped += (_, _) => Inspect(s, entry, false);
+                cell.Click += (_, _) => Inspect(s, entry, false);
                 cell.DoubleTapped += (_, _) => Inspect(s, entry, true);
                 var menu = new ContextMenu();
                 foreach (string key in new[] { "Copy", "Edit", "Release" })

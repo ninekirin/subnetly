@@ -154,7 +154,7 @@ public partial class MainWindow
             if (key == "ReadExcel") { await ImportExcel(); return; }
             var exporting = key is "Excel" or "Export";
             var subnet = vm.Current;
-            var database = vm.Data.Path;
+            var database = vm.IsOpen ? vm.Data.Path : "";
             if (exporting && subnet == null) return;
             var ext = key switch { "Excel" => "xlsx", "Import" or "Export" => "csv", _ => "subnetly" };
             var type = new FilePickerFileType(ext) { Patterns = [$"*.{ext}"] };

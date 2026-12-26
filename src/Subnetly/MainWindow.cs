@@ -95,7 +95,7 @@ public partial class MainWindow : Window
             2 => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        Title = Path.GetFileName(vm.Data.Path);
+        Title = vm.IsOpen ? Path.GetFileName(vm.Data.Path) : "Subnetly";
         SetMenus();
         Content = null;
         inspector = new(); center = new(); footer = Label("");
@@ -110,7 +110,7 @@ public partial class MainWindow : Window
         var files = MenuButton("Data", FileKeys);
         var edit = MenuButton("Edit", EditKeys);
         var tools = MenuButton("Tools", ToolKeys);
-        ToolTip.SetTip(files, vm.Data.Path);
+        if (vm.IsOpen) ToolTip.SetTip(files, vm.Data.Path);
         var add = Btn("Add", () => SubnetForm(null), true);
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -124,13 +124,16 @@ public partial class MainWindow : Window
         brand.Children.Add(Row(logo, Label("Subnetly", 21, true)));
         Attach(side, Stack(brand, Row(files, edit, tools), add));
         Attach(side, Row(Btn("Settings", Settings), Btn("About", About)), Avalonia.Controls.Dock.Bottom);
-        Sidebar(side);
+        add.IsVisible = vm.IsOpen;
+        if (vm.IsOpen) Sidebar(side); else shownStore = null;
         Attach(root, Box(side, 0), Avalonia.Controls.Dock.Left);
         Attach(root, inspector, Avalonia.Controls.Dock.Right);
         root.Children.Add(center);
         Content = root;
         footer.Text = "";
-        if (vm.Current == null)
+        if (!vm.IsOpen)
+            center.Content = new Border { Child = Stack(Label(T("NoFile"), 18, true), Row(Btn("Open", () => FileAction("Open"), true), Btn("New", () => FileAction("New")))), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        else if (vm.Current == null)
             center.Content = new Border { Child = Stack(Label(T("Empty"), 20, true), Btn("Add", () => SubnetForm(null), true)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         else ShowAddresses();
     }

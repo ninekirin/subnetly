@@ -70,6 +70,9 @@ public class DesktopTests
             Click("Save");
             window.UpdateLayout();
             Assert.Equal(1600, TableScroll().Offset.Y, 1);
+            Press(PhysicalKey.W);
+            Assert.False(vm.IsOpen);
+            Assert.Equal("Subnetly", window.Title);
             window.Close();
         }
         finally { dir.Delete(true); }
