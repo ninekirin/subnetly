@@ -77,7 +77,7 @@ public partial class MainWindow
                 changed = false;
                 row.ZIndex = 1;
                 row.Opacity = .87;
-                surface.Background = Accent;
+                surface.Background = Brush.Parse("#50808080");
                 e.Pointer.Capture(handle);
             };
             handle.PointerMoved += (_, e) =>

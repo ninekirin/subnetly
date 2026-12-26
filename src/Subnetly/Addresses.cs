@@ -220,7 +220,28 @@ public partial class MainWindow
     {
         editingAddress = e.Address;
         saveEditor = null;
-        var panel = Stack(Label(e.IP, 19, true), Row(Btn("Copy", () => Copy(e)), Btn("Close", () => inspector.Content = null)), Label(T(Kind(s, e))));
+        void CloseEditor() => inspector.Content = null;
+        var dismiss = Btn("Close", CloseEditor);
+        dismiss.Content = new PathIcon
+        {
+            Width = 12,
+            Height = 12,
+            Data = Geometry.Parse("M0 1.4 L1.4 0 6 4.6 10.6 0 12 1.4 7.4 6 12 10.6 10.6 12 6 7.4 1.4 12 0 10.6 4.6 6 Z")
+        };
+        dismiss.Width = 34;
+        dismiss.Padding = new(0);
+        dismiss.Background = Brushes.Transparent;
+        dismiss.HorizontalContentAlignment = HorizontalAlignment.Center;
+        ToolTip.SetTip(dismiss, T("Close"));
+        Avalonia.Automation.AutomationProperties.SetName(dismiss, T("Close"));
+        var title = new DockPanel { Margin = new(0, 0, 0, 10) };
+        Attach(title, dismiss, Dock.Right);
+        title.Children.Add(Label(e.IP, 19, true));
+        var panel = Stack(Row(Btn("Copy", () => Copy(e)), Label(T(Kind(s, e)))));
+        var layout = new DockPanel();
+        Attach(layout, title);
+        var actions = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 6 };
+        Attach(layout, actions, Dock.Bottom);
         var frame = new DockPanel { Width = Math.Clamp(inspectorWidth, 255, Math.Max(255, Bounds.Width * .55)) };
         var grip = new Border { Width = 7, Background = Line, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
         ToolTip.SetTip(grip, T("ResizeEditor"));
@@ -239,7 +260,8 @@ public partial class MainWindow
         };
         grip.PointerReleased += (_, args) => { if (args.Pointer.Captured == grip) args.Pointer.Capture(null); };
         Attach(frame, grip, Dock.Left);
-        frame.Children.Add(Box(editorScroll = new ScrollViewer { Content = panel }));
+        layout.Children.Add(editorScroll = new ScrollViewer { Content = panel });
+        frame.Children.Add(Box(layout));
         inspector.Content = frame;
         if (!s.Net.Contains(e.Address)) return;
         var host = Field(panel, "Host", e.Host);
@@ -287,8 +309,15 @@ public partial class MainWindow
         var save = Btn("Save", saveEditor, true);
         ToolTip.SetTip(save, Hint("Save"));
         RefreshNativeCommands();
-        panel.Children.Add(Row(save,
-            Btn("Release", () => SaveAddress(s, new(e.Address)))));
+        actions.Margin = new(0, 12, 0, 0);
+        foreach (var button in new[] { save, Btn("Release", () => SaveAddress(s, new(e.Address))), Btn("Close", CloseEditor) })
+        {
+            Grid.SetColumn(button, actions.Children.Count);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.Padding = new(2, 4);
+            actions.Children.Add(button);
+        }
         if (focus) host.Focus();
     }
 }

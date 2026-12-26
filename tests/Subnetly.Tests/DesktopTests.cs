@@ -100,6 +100,9 @@ public class DesktopTests
             window.UpdateLayout();
             var splitter = Controls<Border>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("ResizeEditor")));
             var editor = Assert.IsType<DockPanel>(splitter.Parent);
+            Assert.Contains(Controls<Button>(), b => Equals(ToolTip.GetTip(b), Texts.T("Close")));
+            var actions = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 3 && g.Children.OfType<Button>().Count() == 3);
+            Assert.Equal(new[] { "Save", "Release", "Close" }.Select(Texts.T), actions.Children.OfType<Button>().Select(b => b.Content));
             double originalWidth = editor.Width;
             var splitterPoint = splitter.TranslatePoint(new Point(3, 20), window)!.Value;
             var targetPoint = new Point(splitterPoint.X - 70, splitterPoint.Y);
@@ -168,6 +171,9 @@ public class DesktopTests
             Press(PhysicalKey.Z);
             Assert.Equal(3, db.Entries(net).Count());
             Press(PhysicalKey.W);
+            window.UpdateLayout();
+            var settings = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Settings")));
+            Assert.True(settings.TranslatePoint(default, window)!.Value.Y > window.Bounds.Height - 75);
             Assert.False(vm.IsOpen);
             Assert.Equal("Subnetly", window.Title);
             window.Close();

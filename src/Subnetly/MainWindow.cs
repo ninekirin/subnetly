@@ -105,7 +105,7 @@ public partial class MainWindow : Window
         var root = new DockPanel();
         footer.Margin = new(18, 9);
         footer.IsVisible = vm.Current != null;
-        Attach(root, footer, Avalonia.Controls.Dock.Bottom);
+
         var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
         var files = MenuButton("Data", FileKeys);
@@ -124,10 +124,18 @@ public partial class MainWindow : Window
         Attach(brand, arrows, Dock.Right);
         brand.Children.Add(Row(logo, Label("Subnetly", 21, true)));
         Attach(side, Stack(brand, Row(files, edit, tools), add));
-        Attach(side, Row(Btn("Settings", Settings), Btn("About", About)), Avalonia.Controls.Dock.Bottom);
+        var bottom = Row(Btn("Settings", Settings), Btn("About", About));
+        bottom.Margin = new(0, 14, 0, 0);
+        Attach(side, bottom, Dock.Bottom);
         add.IsVisible = vm.IsOpen;
-        if (vm.IsOpen) Sidebar(side); else shownStore = null;
+        if (vm.IsOpen) Sidebar(side);
+        else
+        {
+            shownStore = null;
+            side.Children.Add(new Border());
+        }
         Attach(root, Box(side, 0), Avalonia.Controls.Dock.Left);
+        Attach(root, footer, Dock.Bottom);
         Attach(root, inspector, Avalonia.Controls.Dock.Right);
         root.Children.Add(center);
         Content = root;
