@@ -54,12 +54,30 @@ public partial class MainWindow
         var heading = new DockPanel();
         Attach(heading, Row(modes, more), Dock.Right);
         var title = Label(string.IsNullOrWhiteSpace(s.Name) ? net.ToString() : s.Name, 21, true);
-        ToolTip.SetTip(title, title.Text);
-        var identity = Stack(title);
-        identity.Spacing = 2;
-        identity.Margin = new(0, 0, 10, 0);
-        if (!string.IsNullOrWhiteSpace(s.Name)) identity.Children.Add(Label(net.ToString(), 14));
-        heading.Children.Add(identity);
+        title.Margin = new(0, 0, 10, 0);
+        title.TextWrapping = TextWrapping.Wrap;
+        heading.Children.Add(title);
+
+        var subtitle = new WrapPanel();
+        if (!string.IsNullOrWhiteSpace(s.Name))
+            subtitle.Children.Add(new SelectableTextBlock
+            {
+                Text = net.ToString(),
+                FontSize = 14,
+                Margin = new(0, 0, 14, 0)
+            });
+        if (!string.IsNullOrWhiteSpace(s.Notes))
+            subtitle.Children.Add(new SelectableTextBlock
+            {
+                Text = s.Notes,
+                FontSize = 13,
+                Opacity = .75,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        subtitle.IsVisible = subtitle.Children.Count > 0;
+        var identity = Stack(heading, subtitle);
+        identity.Spacing = 1;
 
         static Control Fact(string key, string value)
         {
@@ -69,11 +87,8 @@ public partial class MainWindow
             row.Spacing = 6;
             return row;
         }
-        var details = Stack(Flow(Fact("Network", Ip(net.Start)), Fact("Broadcast", Ip(net.End))));
-        details.Spacing = 0;
-        if (!string.IsNullOrWhiteSpace(s.Notes))
-            details.Children.Add(new SelectableTextBlock { Text = s.Notes, TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-        details.IsVisible = showDetails;
+        var network = Fact("Network", Ip(net.Start));
+        var broadcast = Fact("Broadcast", Ip(net.End));
         var toggle = new Button
         {
             Content = T("SubnetDetails"),
@@ -82,12 +97,29 @@ public partial class MainWindow
             BorderThickness = new(0),
             FontSize = 12
         };
-        void Update() => toggle.Content = T(showDetails ? "LessDetails" : "SubnetDetails");
-        Update();
-        toggle.Click += (_, _) => { details.IsVisible = showDetails = !showDetails; Update(); };
         var facts = Flow(Fact("AddressRange", $"{Ip(net.First)} – {Ip(net.Last)}"),
-            Fact("Gateway", s.Gateway.DefaultIfBlank()), Fact("Vlan", s.Vlan.DefaultIfBlank()), toggle);
-        var body = Stack(heading, facts, details);
+            Fact("Gateway", s.Gateway.DefaultIfBlank()), Fact("Vlan", s.Vlan.DefaultIfBlank()),
+            toggle, network, broadcast);
+        double fullWidth = 0;
+        void Update()
+        {
+            // Measure all facts once while visible, including localized labels and margins.
+            if (fullWidth == 0)
+            {
+                foreach (var fact in facts.Children.Where(c => c != toggle))
+                {
+                    fact.Measure(Size.Infinity);
+                    fullWidth += fact.DesiredSize.Width;
+                }
+            }
+            bool fits = facts.Bounds.Width >= fullWidth;
+            toggle.IsVisible = !fits;
+            toggle.Content = T(showDetails ? "LessDetails" : "SubnetDetails");
+            network.IsVisible = broadcast.IsVisible = fits || showDetails;
+        }
+        facts.SizeChanged += (_, _) => Update();
+        toggle.Click += (_, _) => { showDetails = !showDetails; Update(); };
+        var body = Stack(identity, facts);
         body.Spacing = 6;
         return new Border { Child = body, BorderBrush = Line, BorderThickness = new(0, 0, 0, 1) };
     }

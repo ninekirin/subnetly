@@ -113,7 +113,7 @@ public class DesktopTests
         try
         {
             using var db = new Store(Path.Combine(dir.FullName, "ui.subnetly"), true);
-            db.Save(new Subnet(0, "A", "Test", new("192.168.0.0/24")));
+            db.Save(new Subnet(0, "A", "Test", new("192.168.0.0/24"), Notes: "Office devices"));
             var net = db.Subnets().Single();
             db.Save(net, new Entry(net.Net.Start + 6, State.DHCP));
             db.Save(net, new Entry(net.Net.Start + 7, State.Reserved));
@@ -129,8 +129,18 @@ public class DesktopTests
             Assert.All(arrows, b => Assert.True(!b.IsEnabled && b.Opacity < 0.5));
             var actionsMenu = Controls<Button>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("SubnetActions")));
             Assert.Equal(2, Assert.IsType<MenuFlyout>(actionsMenu.Flyout).Items.Count);
+            var details = Controls<Button>().Single(b => Equals(b.Content, Texts.T("SubnetDetails")));
+            Assert.True(Controls<SelectableTextBlock>().Single(b => b.Text == "Office devices").IsEffectivelyVisible);
+            var facts = Assert.IsType<WrapPanel>(details.Parent); facts.Width = 1250;
+            window.UpdateLayout();
+            Assert.False(details.IsVisible);
+            facts.Width = 250;
+            window.UpdateLayout();
+            Assert.True(details.IsVisible);
             Click("SubnetDetails");
             Click("LessDetails");
+            facts.Width = double.NaN;
+            window.UpdateLayout();
             var files = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Data")));
             var menu = Assert.IsType<MenuFlyout>(files.Flyout);
             foreach (var key in new[] { "Excel", "Export", "ReadExcel" })
