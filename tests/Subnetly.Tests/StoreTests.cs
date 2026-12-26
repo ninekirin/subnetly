@@ -35,3 +35,15 @@ public class StoreTests : IDisposable
         Assert.Empty(db.Entries(s));
     }
 }
+
+public class CsvTests
+{
+    [Fact]
+    public void RoundTrip()
+    {
+        Entry original = new(9,State.Reserved,"測試, \"lab\"","aa:bb","one\ntwo");
+        using var writer = new StringWriter();
+        Csv.Write(writer,[original]);
+        Assert.Equal(original,Assert.Single(Csv.Read(new StringReader(writer.ToString()))));
+    }
+}
