@@ -64,3 +64,28 @@ SubnetlyTitle|Subnetly|Subnetly|Subnetly|Subnetly
 Prev|Previous|上一页|上一頁|上一頁
 Next|Next|下一页|下一頁|下一頁
 Find|Find next|查找下页|尋找下一頁|尋找下一頁
+Fields|Custom fields|自定义参数|自訂參數|自訂參數
+Options|Choices (one per line, leave blank for text)|选项（每行一个，留空为文本）|選項（每行一項，留空為文字）|選項（每行一項，留空為文字）
+Port|Switch port|交换机端口|交換器連接埠|交換器連接埠
+Device|Device type|设备类型|裝置類型|裝置類型
+NewField|New field|新增参数|新增參數|新增參數
+Custom|Custom|自定义|自訂|自訂
+Undo|Undo|撤销|復原|復原
+Redo|Redo|重做|重做|重做
+Manual|Manual order|手动排序|手動排序|手動排序
+SortIP|By network|按网段排序|依網段排序|依網段排序
+SortName|By name|按名称排序|依名稱排序|依名稱排序
+Filter|Filter groups and subnets|筛选分组和子网|篩選群組與子網|篩選群組與子網路
+Rename|Rename|重命名|重新命名|重新命名
+Up|Move up|上移|上移|上移
+Down|Move down|下移|下移|下移
+NewGroup|New group|新建分组|新增群組|新增群組
+Ungrouped|Ungrouped|未分组|未分組|未分組
+Tools|Tools|工具|工具|工具
+ReadExcel|Import Excel…|导入 Excel…|匯入 Excel…|匯入 Excel…
+Subnets|Subnets|子网|子網|子網路
+Records|Records|记录|記錄|紀錄
+Skipped|Invalid rows skipped|跳过的无效行|略過的無效列|略過的無效列
+Duplicates|Duplicates in separate groups|重复 IP 已分组|重複 IP 已分組|重複 IP 已分組
+ImportNew|Import as new file|导入为新文件|匯入為新檔案|匯入為新檔案
+Prefix|Default prefix for addresses without CIDR|未指定 CIDR 时的默认前缀|沒有 CIDR 時的預設前綴|沒有 CIDR 時的預設前綴

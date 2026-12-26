@@ -59,10 +59,21 @@ public partial class MainWindow
 
     static string Value(TextBox b) => b.Text?.Trim() ?? "";
 
-    void SubnetForm(Subnet? s)
+    void SubnetForm(Subnet? s, string? folder = null)
     {
         var body = Stack();
-        var group = Field(body, "Group", s?.Folder ?? vm.Current?.Folder ?? "");
+        var groups = vm.Data.Subnets().Select(n => n.Folder).Where(g => g != "").Distinct().Prepend("").ToList();
+        var choices = new ComboBox
+        {
+            ItemsSource = groups.Select(g => g == "" ? T("Ungrouped") : g).Append(T("NewGroup")).ToArray(),
+            SelectedIndex = groups.IndexOf(folder ?? s?.Folder ?? vm.Current?.Folder ?? ""),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var group = new TextBox { IsVisible = false, Watermark = T("NewGroup") };
+        choices.SelectionChanged += (_, _) => group.IsVisible = choices.SelectedIndex == groups.Count;
+        body.Children.Add(Label(T("Group")));
+        body.Children.Add(choices);
+        body.Children.Add(group);
         var name = Field(body, "Name", s?.Name ?? "");
         var cidr = Field(body, "Cidr", s?.Net.ToString() ?? "");
         var gateway = Field(body, "Gateway", s?.Gateway ?? "");
@@ -70,13 +81,16 @@ public partial class MainWindow
         var notes = Field(body, "Notes", s?.Notes ?? "");
         Form(s == null ? "Add" : "Edit", body, () =>
         {
-            var item = new Subnet(s?.Id ?? 0, Value(group), Value(name), new(Value(cidr)), Value(gateway), Value(vlan), Value(notes));
-            vm.Select(item with { Id = vm.Data.Save(item) });
+            var selected = choices.SelectedIndex == groups.Count ? Value(group) : groups[choices.SelectedIndex];
+            if (choices.SelectedIndex == groups.Count && selected == "") throw new FormatException();
+            var item = new Subnet(s?.Id ?? 0, selected, Value(name), new(Value(cidr)), Value(gateway), Value(vlan), Value(notes));
+            vm.Data.Change(() => vm.Select(item with { Id = vm.Data.Save(item) }));
+            filterText = "";
         });
     }
 
     void DeleteSubnet(Subnet s) => Form("Delete", Stack(Label(s.Net.ToString(), 18, true), Label(T("Confirm"))),
-        () => { vm.Data.Delete(s); vm.Select(vm.Data.Subnets().FirstOrDefault()); }, "Delete");
+        () => { vm.Data.Change(() => vm.Data.Delete(s)); vm.Select(vm.Data.Subnets().FirstOrDefault()); }, "Delete");
 
     void Settings()
     {
@@ -143,7 +157,7 @@ public partial class MainWindow
                 if (key == "Import")
                 {
                     using var reader = File.OpenText(source);
-                    vm.Data.Import(vm.Current!, Csv.Read(reader));
+                    vm.Data.Change(() => vm.Data.Import(vm.Current!, Csv.Read(reader)));
                     Build();
                     return;
                 }

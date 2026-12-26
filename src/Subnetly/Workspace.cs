@@ -99,7 +99,7 @@ public partial class Workspace : ObservableObject, IDisposable
     }
 
     private bool Matches(Entry e) => Query.Length == 0 ||
-        $"{e.IP} {e.Host} {e.Mac} {e.Description}".Contains(Query, StringComparison.OrdinalIgnoreCase);
+        $"{e.IP} {e.Host} {e.Mac} {e.Description} {e.Port} {string.Join(" ", e.Values().Values)}".Contains(Query, StringComparison.OrdinalIgnoreCase);
 
     public IEnumerable<Entry> Visible()
     {
@@ -110,7 +110,7 @@ public partial class Workspace : ObservableObject, IDisposable
         {
             var e = records.GetValueOrDefault(ip) ?? new Entry(ip);
             if (Filter != null && (!s.Net.Contains(ip) || Effective(s, e) != Filter)) continue;
-            if (Query.Length == 0 || $"{e.IP} {e.Host} {e.Mac} {e.Description}".Contains(Query, StringComparison.OrdinalIgnoreCase))
+            if (Matches(e))
                 yield return e;
         }
     }

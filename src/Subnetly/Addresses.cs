@@ -21,7 +21,7 @@ public partial class MainWindow
 
     static Control TableRow(params string[] values)
     {
-        var row = new Grid { ColumnDefinitions = new("150,135,160,115,*"), Margin = new(10, 6) };
+        var row = new Grid { ColumnDefinitions = new("150,135,160,115,135,200" + string.Concat(Enumerable.Repeat(",160", values.Length - 6))), Margin = new(10, 6) };
         for (int i = 0; i < values.Length; i++)
         {
             var label = Label(values[i], 13, i == 0);
@@ -78,8 +78,9 @@ public partial class MainWindow
             next.IsEnabled = vm.Page + 1 < vm.Pages;
             var grid = new Grid { ColumnDefinitions = new(string.Join(',', Enumerable.Repeat("*", 16))) };
             for (int i = 0; i < Math.Min(16, (n.Total + 15) / 16); i++) grid.RowDefinitions.Add(new RowDefinition(32, GridUnitType.Pixel));
-            var table = Stack(TableRow(T("IP"), T("Host"), T("Mac"), T("Status"), T("Description")));
-            table.Spacing = 2; table.MinWidth = 720;
+            var fields = vm.Data.Parameters();
+            var table = Stack(TableRow([T("IP"), T("Host"), T("Mac"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)]));
+            table.Spacing = 2; table.MinWidth = 900 + 160 * fields.Count;
             int count = 0;
             foreach (var entry in vm.Visible())
             {
@@ -93,13 +94,13 @@ public partial class MainWindow
                     Background = Brush.Parse(Colors[index]),
                     CornerRadius = new(5),
                     Margin = new(1.5),
-                    Child = vm.Table ? TableRow(entry.IP, entry.Host, entry.Mac, T(kind), entry.Description) : label,
+                    Child = vm.Table ? TableRow([entry.IP, entry.Host, entry.Mac, T(kind), entry.Port, entry.Description, .. fields.Select(f => entry.Values().GetValueOrDefault(f.Name, ""))]) : label,
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
                 cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
                 cell.PointerExited += (_, _) => cell.BorderBrush = null;
-                ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Description }.Where(t => t != "")));
+                ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", entry.Values().Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
                 bool editable = n.Contains(entry.Address);
                 cell.Tapped += (_, _) => Inspect(s, entry, false);
                 cell.DoubleTapped += (_, _) => Inspect(s, entry, true);
@@ -159,7 +160,8 @@ public partial class MainWindow
     {
         try
         {
-            vm.Data.Save(s, e);
+            vm.Data.Change(() => vm.Data.Save(s, e));
+            UpdateHistory();
             inspector.Content = null;
             ShowAddresses();
         }
@@ -174,6 +176,36 @@ public partial class MainWindow
         if (!s.Net.Contains(e.Address)) return;
         var host = Field(panel, "Host", e.Host);
         var mac = Field(panel, "Mac", e.Mac);
+        var port = Field(panel, "Port", e.Port);
+        var values = e.Values();
+        var inputs = new Dictionary<string, Func<string>>();
+        foreach (var field in vm.Data.Parameters())
+        {
+            var previous = values.GetValueOrDefault(field.Name, "");
+            if (field.Options.Length == 0)
+            {
+                var box = new TextBox { Text = previous };
+                panel.Children.Add(Label(field.Name));
+                panel.Children.Add(box);
+                inputs[field.Name] = () => Value(box);
+            }
+            else
+            {
+                var choices = field.Options.Prepend("").Append(previous).Distinct().ToArray();
+                var combo = new ComboBox { ItemsSource = choices, SelectedIndex = Array.IndexOf(choices, previous), HorizontalAlignment = HorizontalAlignment.Stretch };
+                panel.Children.Add(Label(field.Name));
+                panel.Children.Add(combo);
+                inputs[field.Name] = () => combo.SelectedItem?.ToString() ?? "";
+            }
+        }
+        string Extras()
+        {
+            foreach (var (key, get) in inputs)
+            {
+                if (get() == "") values.Remove(key); else values[key] = get();
+            }
+            return Entry.Pack(values);
+        }
         panel.Children.Add(Label(T("Status")));
         var state = new ComboBox { ItemsSource = States.Select(T).ToArray(), SelectedIndex = (int)Workspace.Effective(s, e), HorizontalAlignment = HorizontalAlignment.Stretch };
         panel.Children.Add(state);
@@ -181,7 +213,7 @@ public partial class MainWindow
         notes.AcceptsReturn = true;
         notes.TextWrapping = TextWrapping.Wrap;
         notes.Height = 96;
-        panel.Children.Add(Row(Btn("Save", () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes))), true),
+        panel.Children.Add(Row(Btn("Save", () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes), Value(port), Extras())), true),
             Btn("Release", () => SaveAddress(s, new(e.Address)))));
         if (focus) host.Focus();
     }

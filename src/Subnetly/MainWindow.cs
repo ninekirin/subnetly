@@ -32,6 +32,10 @@ public partial class MainWindow : Window
         Opened += (_, _) => { if (vm.OpenFailed) Error(this, new IOException()); };
         KeyDown += (_, e) =>
         {
+            if (e.Source is not TextBox && e.Key == Key.Z && (e.KeyModifiers & Mod) != 0)
+            {
+                Step(e.KeyModifiers.HasFlag(KeyModifiers.Shift)); e.Handled = true; return;
+            }
             if (e.KeyModifiers != Mod) return;
             switch (e.Key)
             {
@@ -106,7 +110,8 @@ public partial class MainWindow : Window
             2 => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        Title = $"Subnetly   ·   {Path.GetFileName(vm.Data.Path)}";
+        Title = Path.GetFileName(vm.Data.Path);
+        SetMenus();
         Content = null;
         inspector = new(); center = new(); footer = Label("");
         search = null;
@@ -114,13 +119,13 @@ public partial class MainWindow : Window
         footer.Margin = new(18, 9);
         footer.IsVisible = vm.Current != null;
         Attach(root, footer, Avalonia.Controls.Dock.Bottom);
-        var side = new DockPanel { Width = 222, Margin = new(14) };
+        var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
         var files = Btn("Data", () => { });
         files.Flyout = new MenuFlyout();
-        foreach (var key in new[] { "New", "Open", "Backup", "Restore", "Import", "Excel", "Export" })
+        foreach (var key in FileKeys)
         {
-            var item = new MenuItem { Header = T(key), IsEnabled = vm.Current != null || key is not ("Import" or "Excel" or "Export") };
+            var item = new MenuItem { Header = T(key), IsEnabled = FileEnabled(key) };
             item.Click += (_, _) => FileAction(key);
             ((MenuFlyout)files.Flyout).Items.Add(item);
         }
@@ -130,21 +135,7 @@ public partial class MainWindow : Window
         add.HorizontalContentAlignment = HorizontalAlignment.Center;
         Attach(side, Stack(Row(logo, Label("Subnetly", 22, true)), Row(files, Btn("Calc", Calculator)), add));
         Attach(side, Row(Btn("Settings", Settings), Btn("About", About)), Avalonia.Controls.Dock.Bottom);
-        var list = Stack();
-        list.Margin = new(0, 16);
-        foreach (var group in vm.Data.Subnets().GroupBy(s => s.Folder))
-        {
-            list.Children.Add(Label(group.Key == "" ? T("Group") : group.Key, 12, true));
-            foreach (var s in group)
-            {
-                var b = Btn("Edit", () => { vm.Select(s); Build(); });
-                b.Content = Stack(Label(s.Name == "" ? s.Net.ToString() : s.Name, 14, true), Label(s.Net.ToString(), 12));
-                b.HorizontalAlignment = HorizontalAlignment.Stretch;
-                b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
-                list.Children.Add(b);
-            }
-        }
-        side.Children.Add(new ScrollViewer { Content = list });
+        Sidebar(side);
         Attach(root, Box(side, 0), Avalonia.Controls.Dock.Left);
         Attach(root, inspector, Avalonia.Controls.Dock.Right);
         root.Children.Add(center);
