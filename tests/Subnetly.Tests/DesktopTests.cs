@@ -98,3 +98,37 @@ public class DesktopTests
         finally { dir.Delete(true); }
     }
 }
+
+public class DragTests
+{
+    [AvaloniaFact]
+    public void DragHandlesPersistSiblingAndGroupOrder()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "drag.subnetly"), true);
+            foreach (var (name, group) in new[] { ("1", "A"), ("2", "A"), ("3", "B") })
+                db.Save(new(0, group, name, new($"10.0.0.{name}/32")));
+            using var vm = new Workspace(db);
+            var window = new MainWindow(vm);
+            window.Show();
+            void Drag(int from, int to)
+            {
+                window.UpdateLayout();
+                var handles = window.GetLogicalDescendants().OfType<Border>().Where(b => Equals(ToolTip.GetTip(b), Texts.T("Drag"))).ToList();
+                Point At(int i) => handles[i].TranslatePoint(new Point(8, 10), window)!.Value;
+                var target = At(to);
+                window.MouseDown(At(from), MouseButton.Left);
+                window.MouseMove(target, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(target, MouseButton.Left);
+            }
+            Drag(1, 2);
+            Assert.Equal("2", db.Subnets()[0].Name);
+            Drag(0, 3);
+            Assert.Equal("B", db.Subnets()[0].Folder);
+            window.Close();
+        }
+        finally { dir.Delete(true); }
+    }
+}

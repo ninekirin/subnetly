@@ -106,6 +106,7 @@ public partial class MainWindow
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
+                PressFeedback(cell);
                 cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
                 cell.PointerExited += (_, _) => cell.BorderBrush = null;
                 ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));

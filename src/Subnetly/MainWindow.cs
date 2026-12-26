@@ -65,6 +65,24 @@ public partial class MainWindow : Window
         return b;
     }
 
+    static void PressFeedback(Button button)
+    {
+        button.Transitions = new Avalonia.Animation.Transitions
+        {
+            new Avalonia.Animation.TransformOperationsTransition
+            {
+                Property=RenderTransformProperty,
+                Duration=TimeSpan.FromMilliseconds(135),
+                Easing=new Avalonia.Animation.Easings.BackEaseOut()
+            }
+        };
+        button.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Button.IsPressedProperty)
+                button.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(button.IsPressed ? "scale(0.93)" : "scale(1)");
+        };
+    }
+
     static Border Box(Control child, int padding = 14) => new()
     {
         Child = child,

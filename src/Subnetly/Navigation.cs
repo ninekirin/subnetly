@@ -155,6 +155,7 @@ public partial class MainWindow
                     var b = Btn("Edit", () => { vm.Select(s); Build(); });
                     b.Content = s.Name == "" ? Label(s.Net.ToString(), 14, true) : Stack(Label(s.Name, 14, true), Label(s.Net.ToString(), 12));
                     b.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    PressFeedback(b);
                     b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
                     b.ContextMenu = Actions(group.Key, s);
                     AddRow(b, group.Key, s.Id);
