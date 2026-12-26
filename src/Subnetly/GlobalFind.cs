@@ -38,6 +38,7 @@ public partial class MainWindow
         int offset = 0;
         void Render()
         {
+            if (!dialog.IsVisible || !vm.IsOpen) return;
             results.Children.Clear();
             var hits = vm.Data.FindAcross(Value(input)).Skip(offset).Take(51).ToArray();
             if (hits.Length == 0 && Value(input) != "") results.Children.Add(Label(T("NoHits")));

@@ -171,7 +171,7 @@ public partial class MainWindow
             var options = Field(panel, "Options", string.Join(Environment.NewLine, draft.Options));
             options.AcceptsReturn = true;
             options.VerticalContentAlignment = VerticalAlignment.Top;
-            options.Height = 120;
+            options.MinHeight = 86;
             name.TextChanged += (_, _) =>
             {
                 draft.Name = Value(name);

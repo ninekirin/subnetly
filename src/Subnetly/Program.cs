@@ -19,7 +19,9 @@ public class App : Application
         Styles.Add(new FluentTheme());
         Styles.Add(new Style(x => x.OfType<TextBox>())
         {
-            Setters = { new Setter(TextBox.HeightProperty, 34d), new Setter(TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center) }
+            Setters = { new Setter(TextBox.MinHeightProperty, 34d),
+                new Setter(TextBox.MaxHeightProperty, 180d),
+                new Setter(TextBox.TextWrappingProperty, Avalonia.Media.TextWrapping.Wrap), new Setter(TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center) }
         });
         Styles.Add(new Style(x => x.OfType<ComboBox>())
         {

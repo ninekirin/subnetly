@@ -304,7 +304,7 @@ public partial class MainWindow
         notes.AcceptsReturn = true;
         notes.VerticalContentAlignment = VerticalAlignment.Top;
         notes.TextWrapping = TextWrapping.Wrap;
-        notes.Height = 96;
+        notes.MinHeight = 68;
         saveEditor = () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes), Value(port), Extras()));
         var save = Btn("Save", saveEditor, true);
         ToolTip.SetTip(save, Hint("Save"));
