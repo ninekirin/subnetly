@@ -72,6 +72,7 @@ public class App : Application
                 {
                     started = true;
                     await window.StartAsync(pending);
+                    await window.CheckUpdates(true);
                 }, DispatcherPriority.Background);
             };
         }

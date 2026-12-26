@@ -163,3 +163,15 @@ SetDefault|Set as default|设为默认应用|設為預設應用程式|設為預�
 Associated|Default app updated.|默认应用已更新。|已更新預設應用程式。|已更新預設應用程式。
 GroupFrom|Group name source|分组名称来源列|群組名稱來源欄|群組名稱來源欄
 SheetName|Worksheet name (default)|工作表名（默认）|工作表名稱（預設）|工作表名稱（預設）
+CheckUpdates|Check for updates|检查更新|檢查更新|檢查更新
+AutoCheck|Check GitHub for updates on startup|启动时自动检查 GitHub 更新|啟動時自動檢查 GitHub 更新|啟動時自動檢查 GitHub 更新
+UpdateError|Could not check for updates. Check your connection or visit GitHub Releases.|检查更新失败，请检查网络或访问 GitHub 发布页。|檢查更新失敗，請檢查網絡或瀏覽 GitHub 發佈頁。|檢查更新失敗，請檢查網路或瀏覽 GitHub 發布頁。
+LatestInstalled|You have the latest stable version.|当前已是最新稳定版。|目前已是最新穩定版。|目前已是最新穩定版。
+InstallHint|Choose a folder to install the verified update in a new version directory. Your existing app and files stay in place.|选择安装位置。校验通过后，新版会安装到独立版本目录，保留原应用和数据文件。|選擇安裝位置。驗證後，新版會安裝到獨立版本目錄，保留原應用程式和資料檔案。|選擇安裝位置。驗證後，新版會安裝到獨立版本目錄，保留原應用程式和資料檔案。
+ReleasePage|GitHub Releases|GitHub 发布页|GitHub 發佈頁|GitHub 發布頁
+InstallUpdate|Download and install|下载并安装|下載並安裝|下載並安裝
+InstallFolder|Choose installation folder|选择安装目录|選擇安裝目錄|選擇安裝目錄
+Downloading|Downloading and verifying update…|正在下载并校验更新…|正在下載並驗證更新…|正在下載並驗證更新…
+Installed|Installed. Save any edits before switching. Update shortcuts to use this version.|安装完成。切换前请保存编辑内容，并将快捷方式和默认打开方式指向新版。|安裝完成。切換前請儲存變更，並將捷徑和預設開啟方式指向新版。|安裝完成。切換前請儲存變更，並將捷徑和預設開啟方式指向新版。
+LaunchNew|Close and open new version|关闭并启动新版|關閉並啟動新版|關閉並啟動新版
+InstallFailed|Update failed. Check the network, package and destination, or download from GitHub Releases.|更新失败。请检查网络、安装包和目标目录，或前往 GitHub 发布页下载。|更新失敗。請檢查網絡、安裝套件和目標目錄，或前往 GitHub 發佈頁下載。|更新失敗。請檢查網路、安裝套件和目標目錄，或前往 GitHub 發布頁下載。

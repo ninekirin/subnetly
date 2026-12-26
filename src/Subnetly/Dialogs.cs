@@ -145,8 +145,9 @@ public partial class MainWindow
             SelectedIndex = Array.IndexOf(Languages, vm.Options.Language) + 1
         };
         var theme = new ComboBox { ItemsSource = new[] { T("System"), T("Light"), T("Dark") }, SelectedIndex = vm.Options.Theme };
-        Form("Settings", Stack(Label(T("Language")), languages, Label(T("Theme")), theme),
-            () => vm.Configure(languages.SelectedIndex <= 0 ? "" : Languages[languages.SelectedIndex - 1], theme.SelectedIndex));
+        var auto = new CheckBox { Content = T("AutoCheck"), IsChecked = vm.Options.AutoCheck };
+        Form("Settings", Stack(Label(T("Language")), languages, Label(T("Theme")), theme, auto),
+            () => vm.Configure(languages.SelectedIndex <= 0 ? "" : Languages[languages.SelectedIndex - 1], theme.SelectedIndex, auto.IsChecked == true));
     }
 
     void About()

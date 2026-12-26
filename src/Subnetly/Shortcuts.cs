@@ -32,7 +32,7 @@ public partial class MainWindow
         ["Settings"] = new(Key.OemComma, Mod)
     };
     static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "GlobalFind", "Grid", "Table", "ResetWidths"];
-    static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "Fields", "Settings", "About"];
+    static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "Fields", "Settings", "CheckUpdates", "About"];
     Action? saveEditor;
 
     static string Hint(string key)
@@ -103,6 +103,7 @@ public partial class MainWindow
             case "LookupVendor": VendorLookup(); break;
             case "Calc": Calculator(); break;
             case "Settings": Settings(); break;
+            case "CheckUpdates": _ = CheckUpdates(false); break;
             case "About": About(); break;
             default: FileAction(key); break;
         }
