@@ -34,7 +34,7 @@ public partial class MainWindow
     };
     static readonly string[] FileKeys = ["New", "Open", "Recent", "SaveAs", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
     static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "Save", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
-    static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "-", "Fields", "Settings", "-", "CheckUpdates", "About"];
+    static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "NatTester", "-", "Fields", "Settings", "-", "CheckUpdates", "About"];
     Action? saveEditor;
 
     static string Hint(string key)
@@ -102,6 +102,7 @@ public partial class MainWindow
             case "Search": search?.Focus(); search?.SelectAll(); break;
             case "Grid": case "Table": vm.Table = key == "Table"; ShowAddresses(); break;
             case "Discover": Discover(); break;
+            case "NatTester": ShowNatTester(); break;
             case "Fields": Fields(); break;
             case "LookupVendor": VendorLookup(); break;
             case "Calc": Calculator(); break;

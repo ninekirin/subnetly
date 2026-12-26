@@ -16,3 +16,5 @@ Use .NET 10, C# 14, Avalonia, CommunityToolkit.Mvvm and Microsoft.Data.Sqlite. K
 - Increment minor for features and patch for fixes. Package all six clean targets with scripts/package.sh and keep Release asset names compatible with ReleaseUpdate.
 - Preserve the full Excel workbook for round trips. Single and grouped reports export saved addresses with selected columns and no extra parameter sheet.
 - Test update replacement and rollback only in isolated temporary directories. Keep user data outside application bundles and preserve unrelated files during updates.
+- Keep recent paths in application preferences and refresh both file menus together. Removing a missing entry must leave the filesystem untouched.
+- Start STUN tests only on request. Test with synthetic responses or loopback UDP, keeping each RFC on its own socket and checking filtering before contacting alternate addresses.
