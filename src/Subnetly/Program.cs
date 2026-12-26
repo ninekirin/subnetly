@@ -20,7 +20,14 @@ public class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
             desktop.MainWindow = new MainWindow();
+            desktop.MainWindow.Opened += (_, _) =>
+            {
+                if (OperatingSystem.IsMacOS())
+                    MacDockIcon.Apply();
+            };
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }
