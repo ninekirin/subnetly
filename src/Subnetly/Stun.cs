@@ -76,7 +76,7 @@ internal static class Stun
         if (data.Length < 20 || !data.Slice(4, 16).SequenceEqual(request.Slice(4, 16))) return null;
         if (ReadUInt16BigEndian(data) != 0x0101 || ReadUInt16BigEndian(data[2..]) != data.Length - 20
             || data.Length % 4 != 0) throw new InvalidDataException();
-        IPEndPoint? mapped = null, alternate = null, origin = null;
+        IPEndPoint? mapped = null, encoded = null, other = null, changed = null, origin = null, source = null;
         bool modern = protocol == NatProtocol.Rfc5780;
         for (int i = 20; i < data.Length;)
         {
@@ -87,16 +87,18 @@ internal static class Stun
             var value = data.Slice(i, length);
             switch (type)
             {
-                case 0x0020 when modern: mapped ??= Address(value, true); break;
-                case 0x0001 when !modern: mapped ??= Address(value, false); break;
-                case 0x802c when modern:
-                case 0x0005 when !modern: alternate ??= Address(value, false); break;
-                case 0x802b when modern:
-                case 0x0004 when !modern: origin ??= Address(value, false); break;
+                case 0x0020 when modern: encoded ??= Address(value, true); break; // XOR-MAPPED-ADDRESS
+                case 0x0001: mapped ??= Address(value, false); break; // MAPPED-ADDRESS
+                case 0x802c: other ??= Address(value, false); break; // OTHER-ADDRESS
+                case 0x0005: changed ??= Address(value, false); break; // CHANGED-ADDRESS
+                case 0x802b: origin ??= Address(value, false); break; // RESPONSE-ORIGIN
+                case 0x0004: source ??= Address(value, false); break; // SOURCE-ADDRESS
             }
             i += (length + 3) & ~3;
         }
-        return new(mapped ?? throw new InvalidDataException(), alternate, origin);
+        // Mixed deployments may advertise only the older or only the newer alternate attribute.
+        return new(encoded ?? mapped ?? throw new InvalidDataException(),
+            modern ? other ?? changed : changed ?? other, modern ? origin ?? source : source ?? origin);
     }
 
     internal static async Task<StunReply?> Exchange(UdpClient socket, NatProtocol protocol, IPEndPoint target,
@@ -116,8 +118,9 @@ internal static class Stun
                     var source = packet.RemoteEndPoint;
                     if (!source.Equals(expected) && !source.Equals(target)) continue;
                     if (Read(packet.Buffer, request, protocol) is not { } reply) continue;
-                    if (!source.Equals(expected) || reply.Origin != null && !source.Equals(reply.Origin))
-                        throw new InvalidDataException();
+                    // Validate the actual datagram source. A server behind NAT may advertise its
+                    // internal RESPONSE-ORIGIN; never use that attribute as a destination.
+                    if (!source.Equals(expected)) throw new InvalidDataException();
                     return reply;
                 }
             }

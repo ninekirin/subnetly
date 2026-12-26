@@ -84,7 +84,7 @@ public class NatTests
                 var result = await NatTest.Classify(Primary, Local, protocol,
                     (_, _, _) => Task.FromResult(++calls == 1 ? new StunReply(Public, alt) : null));
                 Assert.Equal(Public, result.Mapped);
-                Assert.Equal(alt == Other ? NatIssue.Partial : NatIssue.Unsupported, result.Issue);
+                Assert.Equal(alt == Other ? NatIssue.Partial : NatIssue.NoAlternate, result.Issue);
                 if (alt != Other) Assert.Equal(1, calls);
                 Assert.Null(result.Type);
                 Assert.Null(result.Filtering);
@@ -117,10 +117,17 @@ public class NatTests
         WriteUInt16BigEndian(data.AsSpan(26), (ushort)(Public.Port ^ (modern ? 0x2112 : 0)));
         WriteUInt32BigEndian(data.AsSpan(28), 0xc6336405u ^ (modern ? 0x2112a442u : 0));
         await server.SendAsync(data, datagram.RemoteEndPoint, stop.Token);
+        if (!modern)
+        {
+            datagram = await server.ReceiveAsync(stop.Token);
+            Assert.Equal(0x2112A442u, ReadUInt32BigEndian(datagram.Buffer.AsSpan(4)));
+            datagram.Buffer.AsSpan(4, 16).CopyTo(data.AsSpan(4));
+            await server.SendAsync(data, datagram.RemoteEndPoint, stop.Token);
+        }
         var result = await task;
         Assert.Equal(datagram.RemoteEndPoint, result.Local);
         Assert.Equal(Public, result.Mapped);
-        Assert.Equal(NatIssue.Unsupported, result.Issue);
+        Assert.Equal(NatIssue.NoAlternate, result.Issue);
     }
 
     [Fact]
@@ -141,6 +148,73 @@ public class NatTests
         packet[0] = 1;
         packet[1] = 0x11;
         Assert.Throws<InvalidDataException>(() => Stun.Read(packet, request, NatProtocol.Rfc5780));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MixedBindingAttributesReachACompleteClassification(bool modern)
+    {
+        var protocol = modern ? NatProtocol.Rfc5780 : NatProtocol.Rfc3489;
+        var result = await NatTest.Classify(Primary, Local, protocol, (target, change, expected) =>
+        {
+            var request = Stun.Request(protocol, change);
+            byte[] response = [..request[..20], ..Convert.FromHexString("000100080001AFC8C6336405"),
+                ..Convert.FromHexString(modern ? "0005000800010D97C0000202" : "802C000800010D97C0000202")];
+            response[0] = 1;
+            response[3] = 24;
+            if (change == Change.Both) Assert.Equal(Other, expected);
+            return Task.FromResult(Stun.Read(response, request, protocol));
+        });
+        Assert.Equal(Public, result.Mapped);
+        Assert.Null(result.Issue);
+        if (modern)
+        {
+            Assert.Equal(Behavior.Independent, result.Mapping);
+            Assert.Equal(Behavior.Independent, result.Filtering);
+        }
+        else Assert.Equal(NatType.FullCone, result.Type);
+    }
+
+    [Fact]
+    public async Task RejectedChangeStillPermitsMappingButDoesNotInventFiltering()
+    {
+        var result = await NatTest.Classify(Primary, Local, NatProtocol.Rfc5780,
+            (target, change, _) => change != Change.None ? throw new InvalidDataException() :
+            Task.FromResult<StunReply?>(new(target.Equals(Primary) ? Public : new(Public.Address, 50000), Other)));
+        Assert.Equal(NatIssue.ChangeRejected, result.Issue);
+        Assert.Equal(Behavior.Address, result.Mapping);
+        Assert.Null(result.Filtering);
+    }
+
+    [Fact]
+    public async Task LoopbackModernOnlyServerCanAnswerClassicTestOnRetry()
+    {
+        using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var endpoint = (IPEndPoint)server.Client.LocalEndPoint!;
+        var task = NatTest.Run(endpoint, NatProtocol.Rfc3489, stop.Token);
+        var old = await server.ReceiveAsync(stop.Token);
+        var reject = old.Buffer.ToArray();
+        reject[0] = 1;
+        reject[1] = 0x11;
+        await server.SendAsync(reject, old.RemoteEndPoint, stop.Token);
+        for (int i = 0; i < 2; i++)
+        {
+            var request = await server.ReceiveAsync(stop.Token);
+            Assert.Equal(0x2112A442u, ReadUInt32BigEndian(request.Buffer.AsSpan(4)));
+            if (i == 1) Assert.Equal(6, request.Buffer[27]);
+            byte[] reply = [.. request.Buffer[..20], .. Convert.FromHexString("0020000800018EDAE721C047802C000800010D977F000002")];
+            reply[0] = 1;
+            reply[3] = 24;
+            WriteUInt16BigEndian(reply.AsSpan(38), (ushort)(endpoint.Port == 3479 ? 3480 : 3479));
+            // Replying from the primary endpoint even for CHANGE must not be considered full cone.
+            await server.SendAsync(reply, request.RemoteEndPoint, stop.Token);
+        }
+        var result = await task;
+        Assert.NotNull(result.Mapped);
+        Assert.Null(result.Type);
+        Assert.Equal(NatIssue.Unsupported, result.Issue);
     }
 
     [Fact]

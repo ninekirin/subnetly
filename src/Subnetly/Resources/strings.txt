@@ -261,3 +261,5 @@ NatFiltering|Filtering|过滤行为|過濾行為|過濾行為
 NatIndependent|Endpoint-independent|与目标端点无关|與目標端點無關|與目標端點無關
 NatAddress|Address-dependent|依赖目标地址|取決於目標位址|取決於目標位址
 NatAddressPort|Address and port-dependent|依赖目标地址和端口|取決於目標位址和連接埠|取決於目標位址和連接埠
+NatNoAlternate|No usable alternate address. Only the mapped endpoint is available.|服务器没有提供可用的备用地址，仅获取到出口地址和端口。|伺服器未提供可用的備用位址，僅取得出口位址和連接埠。|伺服器未提供可用的備用位址，僅取得對外位址和連接埠。
+NatChangeRejected|The server did not switch reply endpoints as requested. Filtering is unknown.|服务器未按要求切换响应地址，无法判断过滤行为。|伺服器未按要求切換回應位址，無法判斷過濾行為。|伺服器未按要求切換回應位址，無法判斷過濾行為。

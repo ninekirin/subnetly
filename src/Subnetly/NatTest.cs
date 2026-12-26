@@ -5,7 +5,7 @@ namespace Subnetly;
 
 internal enum NatType { Open, Firewall, FullCone, Restricted, PortRestricted, Symmetric }
 internal enum Behavior { Independent, Address, AddressPort }
-internal enum NatIssue { Timeout, Unsupported, Network, Partial }
+internal enum NatIssue { Timeout, Unsupported, Network, Partial, NoAlternate, ChangeRejected }
 internal record NatReport(IPEndPoint Local, IPEndPoint? Mapped = null, NatType? Type = null,
     Behavior? Mapping = null, Behavior? Filtering = null, NatIssue? Issue = null);
 
@@ -17,10 +17,22 @@ internal static class NatTest
         using var route = new UdpClient(AddressFamily.InterNetwork);
         route.Connect(server);
         var address = ((IPEndPoint)route.Client.LocalEndPoint!).Address;
-        using var socket = new UdpClient(new IPEndPoint(address, 0));
-        var local = (IPEndPoint)socket.Client.LocalEndPoint!;
-        return await Classify(server, local, protocol,
-            (target, change, expected) => Stun.Exchange(socket, protocol, target, change, expected, token));
+        async Task<NatReport> Attempt(NatProtocol wire)
+        {
+            using var socket = new UdpClient(new IPEndPoint(address, 0));
+            var local = (IPEndPoint)socket.Client.LocalEndPoint!;
+            return await Classify(server, local, protocol,
+                (target, change, expected) => Stun.Exchange(socket, wire, target, change, expected, token));
+        }
+
+        var report = await Attempt(protocol);
+        // Some servers only implement behavior discovery for requests with the STUN magic cookie.
+        // Repeat the classic decision tree with modern framing, starting with a clean binding.
+        if (protocol != NatProtocol.Rfc3489 || report.Issue is not
+            (NatIssue.Timeout or NatIssue.Unsupported or NatIssue.NoAlternate or NatIssue.ChangeRejected)) return report;
+        token.ThrowIfCancellationRequested();
+        var retry = await Attempt(NatProtocol.Rfc5780);
+        return retry.Mapped == null && report.Mapped != null ? report : retry;
     }
 
     static int Scope(IPAddress address)
@@ -46,15 +58,15 @@ internal static class NatTest
             var other = first.Alternate;
             if (other == null || other.Address.Equals(server.Address) || other.Port == server.Port
                 || Scope(server.Address) != Scope(other.Address))
-                return report with { Issue = NatIssue.Unsupported };
+                return report with { Issue = NatIssue.NoAlternate };
 
             // Filtering must precede outbound traffic to the other address on this socket.
             var direct = local.Equals(first.Mapped);
-            bool both = await query(server, Change.Both, other) != null;
             var alternatePort = new IPEndPoint(server.Address, other.Port);
             if (protocol == NatProtocol.Rfc3489)
             {
-                if (both) return report with { Type = direct ? NatType.Open : NatType.FullCone };
+                if (await query(server, Change.Both, other) != null)
+                    return report with { Type = direct ? NatType.Open : NatType.FullCone };
                 if (direct)
                     return await Bind(server) == null ? report with { Issue = NatIssue.Partial }
                         : report with { Type = NatType.Firewall };
@@ -67,11 +79,16 @@ internal static class NatTest
                     : report with { Type = NatType.PortRestricted };
             }
 
-            var filter = both ? Behavior.Independent :
-                await query(server, Change.Port, alternatePort) != null ? Behavior.Address : Behavior.AddressPort;
-            if (filter == Behavior.AddressPort && await Bind(server) == null)
-                return report with { Issue = NatIssue.Partial };
-            report = report with { Filtering = filter };
+            // A rejected CHANGE-REQUEST rules out a filtering conclusion, not a mapping test.
+            try
+            {
+                var filter = await query(server, Change.Both, other) != null ? Behavior.Independent :
+                    await query(server, Change.Port, alternatePort) != null ? Behavior.Address : Behavior.AddressPort;
+                if (filter == Behavior.AddressPort && await Bind(server) == null)
+                    return report with { Issue = NatIssue.Partial };
+                report = report with { Filtering = filter };
+            }
+            catch (InvalidDataException) { report = report with { Issue = NatIssue.ChangeRejected }; }
             if (direct) return report with { Mapping = Behavior.Independent };
             var next = await Bind(new IPEndPoint(other.Address, server.Port));
             if (next == null) return report with { Issue = NatIssue.Partial };
