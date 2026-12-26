@@ -16,6 +16,45 @@ public class DesktopTests
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
+    [AvaloniaFact]
+    public async Task SelectExcelReportColumnsAndGroupByCustomField()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "report.subnetly"), true);
+            db.Save(new(0, "A", "Test", new("10.0.0.0/24")));
+            db.Define(new("Branch", []));
+            var window = new MainWindow(new Workspace(db));
+            window.Show();
+            try
+            {
+                var result = window.ChooseExcelLayout();
+                var dialog = window.OwnedWindows.Single();
+                dialog.UpdateLayout();
+                IEnumerable<T> Find<T>() => dialog.GetLogicalDescendants().OfType<T>();
+                var lists = Find<ComboBox>().ToArray();
+                Assert.Equal(0, lists[0].SelectedIndex);
+                lists[0].SelectedIndex = 2;
+                Assert.True(lists[2].IsEffectivelyVisible);
+                lists[0].SelectedIndex = 1;
+                Assert.True(lists[1].IsEffectivelyVisible);
+                lists[1].SelectedItem = "Branch";
+                Find<CheckBox>().Single(b => Equals(b.Content, Texts.T("IgnoreSuffix"))).IsChecked = true;
+                void Click(string key) => Find<Button>().Single(b => Equals(b.Content, Texts.T(key))).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Click("OnlyIp");
+                Click("Save");
+                var selection = (await result)!.Value;
+                Assert.Equal("@Branch", selection.Key);
+                Assert.Equal(ExcelLayout.ByValue, selection.Options.Layout);
+                Assert.True(selection.Options.IgnoreSuffix);
+                Assert.Equal(["IP"], selection.Options.Columns);
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
     [Fact]
     public void AutomaticColumnsYieldSpaceToManualWidths()
     {

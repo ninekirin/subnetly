@@ -130,7 +130,6 @@ Finder|Show in Finder|在访达中显示|在 Finder 中顯示|在 Finder 中顯�
 DeleteGroup|Delete group|删除分组|刪除群組|刪除群組
 DeleteGroupAsk|Delete all {0} subnets and their address records, including filtered results?|将删除组内全部 {0} 个子网及地址记录，包括筛选隐藏的子网。|將刪除群組內全部 {0} 個子網及位址記錄，包括篩選時隱藏的子網。|將刪除群組內全部 {0} 個子網路及位址紀錄，包括篩選時隱藏的子網路。
 SheetTitle|Worksheet name source|工作表名称来源|工作表名稱來源|工作表名稱來源
-SheetHint|Address columns use the first nonblank value per subnet.|地址列取每个子网的首个非空值。|位址欄採用每個子網的首個非空值。|位址欄採用每個子網路的第一個非空值。
 GlobalFind|Find across subnets|全局查找|全域搜尋|全域搜尋
 NoHits|No matching addresses|未找到匹配地址|找不到相符位址|找不到相符位址
 Routes|System routes or custom private CIDR (/24–/32)|系统路由或自定义私有网段（/24–/32）|系統路由或自訂私人網段（/24–/32）|系統路由或自訂私有網段（/24–/32）
@@ -177,3 +176,15 @@ LaunchNew|Close and open new version|关闭并启动新版|關閉並啟動新版
 InstallFailed|Update failed. Check the network, package and destination, or download from GitHub Releases.|更新失败。请检查网络、安装包和目标目录，或前往 GitHub 发布页下载。|更新失敗。請檢查網絡、安裝套件和目標目錄，或前往 GitHub 發佈頁下載。|更新失敗。請檢查網路、安裝套件和目標目錄，或前往 GitHub 發布頁下載。
 SummarySheet|Address list|地址清单|位址清單|位址清單
 NoSheetValue|Unspecified|未填写|未填寫|未填寫
+ExcelMode|Workbook layout|导出方式|匯出方式|匯出方式
+OneSheet|Single worksheet|单表汇总|單表匯總|單表彙整
+MergeSheets|Group rows by column value|按列值合并工作表|按欄值合併工作表|依欄位值合併工作表
+FullWorkbook|Full workbook · one sheet per subnet|完整工作簿 · 每个子网一张表|完整活頁簿 · 每個子網一張表|完整活頁簿 · 每個子網路一張表
+ReportHint|Exports saved addresses only. Choose Full workbook to preserve subnet settings and field choices.|仅导出已保存的地址。若要保留子网配置和参数选项，请选择完整工作簿。|只匯出已儲存的位址。要保留子網設定和參數選項，請選擇完整活頁簿。|只匯出已儲存的位址。若要保留子網路設定和參數選項，請選擇完整活頁簿。
+ReportName|Worksheet name|工作表名称|工作表名稱|工作表名稱
+ReportColumns|Columns to export|导出列|匯出欄位|匯出欄位
+MergeHint|Matching values share a sheet across subnets. Blank values go to Unspecified.|不同子网中相同的值会合并到同一张表，空值归入「未填写」。|不同子網中相同的值會合併到同一張表，空值歸入「未填寫」。|不同子網路中相同的值會合併到同一張表，空值歸入「未填寫」。
+IgnoreSuffix|Ignore trailing numbers like (1) or （2） when grouping|合并时忽略名称末尾的 (1)、（2）等编号|合併時忽略名稱末尾的 (1)、（2）等編號|合併時忽略名稱末尾的 (1)、（2）等編號
+AllColumns|Select all|全选|全選|全選
+OnlyIp|Keep IP only|仅保留 IP|只保留 IP|只保留 IP
+FullHint|Duplicate sheet names are numbered. Address columns use the first nonblank value in each subnet.|同名工作表会自动编号。地址列取每个子网的首个非空值。|同名工作表會自動編號。位址欄採用每個子網的首個非空值。|同名工作表會自動編號。位址欄採用每個子網路的第一個非空值。
