@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Subnetly/Subnetly.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Subnetly.Tests/Subnetly.Tests.csproj" />
+  </Folder>
+</Solution>
