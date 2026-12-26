@@ -141,6 +141,7 @@ public partial class MainWindow
     {
         try
         {
+            if (key == "ReadExcel") { await ImportExcel(); return; }
             var exporting = key is "Excel" or "Export";
             var subnet = vm.Current;
             var database = vm.Data.Path;

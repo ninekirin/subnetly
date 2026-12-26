@@ -68,7 +68,7 @@ public partial class MainWindow
         NativeMenu.SetMenu(this, bar);
     }
 
-    static readonly string[] FileKeys = ["New", "Open", "Backup", "Restore", "Import", "Excel", "Export"];
+    static readonly string[] FileKeys = ["New", "Open", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
     bool FileEnabled(string key) => vm.Current != null || key is not ("Import" or "Export" or "Excel");
 
     void Sidebar(DockPanel side)

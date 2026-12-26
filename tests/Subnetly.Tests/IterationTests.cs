@@ -41,3 +41,33 @@ public class MacTests
     [InlineData("aa:bb:cc:dd:ee:ff")]
     public void Canonical(string input) => Assert.Equal("AA:BB:CC:DD:EE:FF", MacAddress.Normalize(input));
 }
+
+public class RoundTripTests
+{
+    [Fact]
+    public void WorkbookPreservesGroupsEmptyNetworksAndChoices()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "a"), true);
+            db.Define(new("设备类型", ["AP", "SW"]));
+            db.Define(new("管理IP", []));
+            var s = new Subnet(0, "A", "N", new("192.168.0.0/24"), "192.168.0.1", "7", "office");
+            s = s with { Id = db.Save(s) };
+            db.Save(s with { Id = 0, Folder = "B" });
+            db.Save(s, new Entry(s.Net.First, State.DHCP, "test", Port: "Gi0/1", Extra: Entry.Pack(new() { { "设备类型", "AP" } })));
+            var file = Path.Combine(dir.FullName, "all.xlsx");
+            AddressExport.Save(file, db);
+            var plan = WorkbookImport.Read(file);
+            plan.Create(file + ".subnetly");
+            using var copy = new Store(file + ".subnetly");
+            Assert.Equal(new[] { "A", "B" }, copy.Subnets().Select(n => n.Folder));
+            Assert.Equal("7", copy.Subnets()[0].Vlan);
+            Assert.Equal(db.Entries(s).Single(), copy.Entries(copy.Subnets()[0]).Single());
+            Assert.Empty(copy.Entries(copy.Subnets()[1]));
+            Assert.Equal(new[] { "AP", "SW" }, copy.Parameters()[0].Options);
+        }
+        finally { dir.Delete(true); }
+    }
+}

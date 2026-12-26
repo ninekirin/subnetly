@@ -89,3 +89,5 @@ Skipped|Invalid rows skipped|跳过的无效行|略過的無效列|略過的無�
 Duplicates|Duplicates in separate groups|重复 IP 已分组|重複 IP 已分組|重複 IP 已分組
 ImportNew|Import as new file|导入为新文件|匯入為新檔案|匯入為新檔案
 Prefix|Default prefix for addresses without CIDR|未指定 CIDR 时的默认前缀|沒有 CIDR 時的預設前綴|沒有 CIDR 時的預設前綴
+Reading|Reading workbook…|正在解析工作簿…|正在讀取活頁簿…|正在讀取活頁簿…
+InvalidWorkbook|Check the IP headers, subnet ranges and workbook format.|请检查 IP 表头、子网范围和工作簿格式。|請檢查 IP 欄名、子網範圍和活頁簿格式。|請檢查 IP 欄名、子網路範圍和活頁簿格式。
