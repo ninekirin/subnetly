@@ -1,0 +1,129 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+namespace Subnetly;
+
+internal record StunServer(string Host, int Port)
+{
+    internal static readonly string[] Presets = ["stunserver2025.stunprotocol.org:3478", "stun.voipgate.com:3478"];
+
+    internal static StunServer? Parse(string text)
+    {
+        var parts = text.Trim().Split(':');
+        var host = parts[0];
+        var port = 3478;
+        if (parts.Length > 2 || parts.Length == 2 && (!parts[1].All(char.IsAsciiDigit)
+            || !int.TryParse(parts[1], out port) || port is < 1 or > 65535)) return null;
+        if (host.All(c => char.IsAsciiDigit(c) || c == '.'))
+        {
+            try { Network.Parse(host); }
+            catch (FormatException) { return null; }
+            if (!Unicast(IPAddress.Parse(host))) return null;
+        }
+        else if (host.Length > 253 || Uri.CheckHostName(host) != UriHostNameType.Dns) return null;
+        return new(host, port);
+    }
+
+    internal static bool Unicast(IPAddress ip) => ip.AddressFamily == AddressFamily.InterNetwork
+        && ip.GetAddressBytes()[0] is > 0 and < 224;
+
+    internal async Task<IPEndPoint> Resolve(CancellationToken token)
+    {
+        var ips = await Dns.GetHostAddressesAsync(Host, AddressFamily.InterNetwork, token);
+        return new(ips.FirstOrDefault(Unicast) ?? throw new SocketException((int)SocketError.HostNotFound), Port);
+    }
+}
+
+internal enum NatProtocol { Rfc3489, Rfc5780 }
+internal enum Change : byte { None = 0, Port = 2, Both = 6 }
+internal record StunReply(IPEndPoint Mapped, IPEndPoint? Alternate = null, IPEndPoint? Origin = null);
+
+internal static class Stun
+{
+    const uint Cookie = 0x2112A442;
+    internal static byte[] Request(NatProtocol protocol, Change change)
+    {
+        var packet = new byte[change == Change.None ? 20 : 28];
+        packet[1] = 1;
+        RandomNumberGenerator.Fill(packet.AsSpan(4, 16));
+        if (protocol == NatProtocol.Rfc5780) WriteUInt32BigEndian(packet.AsSpan(4), Cookie);
+        if (change != Change.None)
+        {
+            packet[3] = 8;
+            packet[21] = 3; // CHANGE-REQUEST
+            packet[23] = 4;
+            packet[27] = (byte)change;
+        }
+        return packet;
+    }
+
+    static IPEndPoint Address(ReadOnlySpan<byte> value, bool xor)
+    {
+        if (value.Length != 8 || value[1] != 1) throw new InvalidDataException();
+        var mask = xor ? Cookie : 0u;
+        var port = ReadUInt16BigEndian(value[2..]) ^ (int)(mask >> 16);
+        Span<byte> ip = stackalloc byte[4];
+        WriteUInt32BigEndian(ip, ReadUInt32BigEndian(value[4..]) ^ mask);
+        if (port == 0 || !StunServer.Unicast(new(ip))) throw new InvalidDataException();
+        return new(new IPAddress(ip), port);
+    }
+
+    // Ignore unrelated or delayed transactions, but fail explicitly on errors from our server.
+    internal static StunReply? Read(ReadOnlySpan<byte> data, ReadOnlySpan<byte> request, NatProtocol protocol)
+    {
+        if (data.Length < 20 || !data.Slice(4, 16).SequenceEqual(request.Slice(4, 16))) return null;
+        if (ReadUInt16BigEndian(data) != 0x0101 || ReadUInt16BigEndian(data[2..]) != data.Length - 20
+            || data.Length % 4 != 0) throw new InvalidDataException();
+        IPEndPoint? mapped = null, alternate = null, origin = null;
+        bool modern = protocol == NatProtocol.Rfc5780;
+        for (int i = 20; i < data.Length;)
+        {
+            int type = ReadUInt16BigEndian(data[i..]);
+            int length = ReadUInt16BigEndian(data[(i + 2)..]);
+            i += 4;
+            if (length > data.Length - i) throw new InvalidDataException();
+            var value = data.Slice(i, length);
+            switch (type)
+            {
+                case 0x0020 when modern: mapped ??= Address(value, true); break;
+                case 0x0001 when !modern: mapped ??= Address(value, false); break;
+                case 0x802c when modern:
+                case 0x0005 when !modern: alternate ??= Address(value, false); break;
+                case 0x802b when modern:
+                case 0x0004 when !modern: origin ??= Address(value, false); break;
+            }
+            i += (length + 3) & ~3;
+        }
+        return new(mapped ?? throw new InvalidDataException(), alternate, origin);
+    }
+
+    internal static async Task<StunReply?> Exchange(UdpClient socket, NatProtocol protocol, IPEndPoint target,
+        Change change, IPEndPoint expected, CancellationToken token)
+    {
+        var request = Request(protocol, change);
+        foreach (var timeout in new[] { 500, 1000, 2000 })
+        {
+            await socket.SendAsync(request, target, token);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+            limit.CancelAfter(timeout);
+            try
+            {
+                while (true)
+                {
+                    var packet = await socket.ReceiveAsync(limit.Token);
+                    var source = packet.RemoteEndPoint;
+                    if (!source.Equals(expected) && !source.Equals(target)) continue;
+                    if (Read(packet.Buffer, request, protocol) is not { } reply) continue;
+                    if (!source.Equals(expected) || reply.Origin != null && !source.Equals(reply.Origin))
+                        throw new InvalidDataException();
+                    return reply;
+                }
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+        }
+        token.ThrowIfCancellationRequested();
+        return null;
+    }
+}
