@@ -1,0 +1,141 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.VisualTree;
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using static Subnetly.Texts;
+
+namespace Subnetly;
+
+public partial class MainWindow
+{
+    public sealed class AddressRow : ObservableObject
+    {
+        public Entry Item { get; private set; } = null!;
+        public string[] Cells { get; private set; } = [];
+        public IBrush Tint { get; private set; } = Brushes.Transparent;
+        public void Update(Subnet subnet, Entry item, List<Parameter> fields)
+        {
+            Item = item;
+            var extra = item.Values();
+            Cells = [item.IP, item.Host, item.Mac, T(Kind(subnet, item)), item.Port, item.Description, .. fields.Select(f => extra.GetValueOrDefault(f.Name, ""))];
+            int color = item.Address == subnet.Router ? 6 : !subnet.Net.Contains(item.Address) ? item.Address == subnet.Net.Start ? 4 : 5 : (int)item.Status;
+            Tint = Brush.Parse(Colors[color]);
+            OnPropertyChanged(nameof(Tint));
+            OnPropertyChanged(nameof(Cells));
+        }
+    }
+
+    readonly Dictionary<int, double> widths = [];
+    int frozen = 1;
+    Action<long>? refreshTable;
+
+    Control BuildTable(Subnet subnet)
+    {
+        var fields = vm.Data.Parameters();
+        string[] titles = [T("IP"), T("Host"), T("Mac"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)];
+        var table = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            IsReadOnly = true,
+            CanUserResizeColumns = true,
+            CanUserReorderColumns = false,
+            SelectionMode = DataGridSelectionMode.Extended,
+            RowHeight = 34,
+            GridLinesVisibility = DataGridGridLinesVisibility.All,
+            HorizontalGridLinesBrush = Line,
+            VerticalGridLinesBrush = Line
+        };
+        for (int i = 0; i < titles.Length; i++)
+        {
+            var index = i;
+            var col = new DataGridTextColumn
+            {
+                Header = titles[i],
+                MinWidth = 65,
+                Width = new DataGridLength(widths.GetValueOrDefault(i, i == 5 ? 240 : 158)),
+                Binding = new Binding($"Cells[{i}]") { Mode = BindingMode.OneWay },
+                CanUserSort = false
+            };
+            col.PropertyChanged += (_, e) => { if (e.Property.Name == "Width" && col.Width.Value >= 65) widths[index] = col.Width.Value; };
+            table.Columns.Add(col);
+        }
+        table.FrozenColumnCount = Math.Min(frozen, titles.Length);
+        var pin = new ComboBox { ItemsSource = Enumerable.Range(0, titles.Length + 1).ToArray(), SelectedIndex = table.FrozenColumnCount, Width = 72 };
+        pin.SelectionChanged += (_, _) => { if (pin.SelectedIndex >= 0) table.FrozenColumnCount = frozen = pin.SelectedIndex; };
+        var column = new ComboBox { ItemsSource = titles, SelectedIndex = 1, Width = 135 };
+        var query = new TextBox { Watermark = T("Column"), Width = 132 };
+        var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
+        bool Match(AddressRow r) => column.SelectedIndex < 0 || r.Cells[column.SelectedIndex].Contains(Value(query), StringComparison.OrdinalIgnoreCase);
+        void Filter() => table.ItemsSource = rows.Where(Match).ToList();
+        column.SelectionChanged += (_, _) => Filter();
+        query.TextChanged += (_, _) => Filter();
+        Filter();
+        bool CanRelease(AddressRow row) => subnet.Net.Contains(row.Item.Address) && row.Item != new Entry(row.Item.Address);
+        Entry[] Selected() => table.SelectedItems.OfType<AddressRow>().Where(CanRelease).Select(r => new Entry(r.Item.Address)).ToArray();
+        void Release()
+        {
+            var selected = Selected();
+            if (selected.Length == 0) return;
+            Form("Batch", Stack(Label(T("BatchAsk")), Label($"{subnet.Net}    ·    {selected.Length}", 16, true)),
+                () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release");
+        }
+        var batch = Btn("Batch", Release);
+        ToolTip.SetTip(batch, T("Multi"));
+        void UpdateSelection()
+        {
+            var count = Selected().Length;
+            batch.IsEnabled = count > 0;
+            batch.Content = $"{T("Batch")} ({count})";
+        }
+        table.SelectionChanged += (_, _) => { UpdateSelection(); if (table.SelectedItems.Count != 1) inspector.Content = null; };
+        UpdateSelection();
+        table.Tapped += (_, e) =>
+        {
+            if (e.Source is Control c && c.FindAncestorOfType<DataGridRow>()?.DataContext is AddressRow r && table.SelectedItems.Count == 1)
+                Inspect(subnet, r.Item, false);
+        };
+        table.DoubleTapped += (_, e) =>
+        {
+            if (e.Source is Control c && c.FindAncestorOfType<DataGridRow>()?.DataContext is AddressRow r) Inspect(subnet, r.Item, true);
+        };
+        table.LoadingRow += (_, e) =>
+        {
+            if (e.Row.DataContext is not AddressRow r) return;
+            if (e.Row.Tag == null) { e.Row.Bind(BackgroundProperty, new Binding(nameof(AddressRow.Tint))); e.Row.Tag = true; }
+            var menu = new ContextMenu();
+            foreach (var key in new[] { "Copy", "Edit", "Release", "Batch" })
+            {
+                var action = new MenuItem { Header = T(key) };
+                action.Click += (_, _) =>
+                {
+                    if (key == "Batch") Release();
+                    else if (key == "Copy") Copy(r.Item);
+                    else if (key == "Edit") Inspect(subnet, r.Item, true);
+                    else if (CanRelease(r)) SaveAddress(subnet, new(r.Item.Address));
+                };
+                menu.Items.Add(action);
+            }
+            e.Row.ContextMenu = menu;
+        };
+        refreshTable = address =>
+        {
+            var row = rows.FirstOrDefault(r => r.Item.Address == address);
+            if (row == null) return;
+            var item = vm.Visible().FirstOrDefault(e => e.Address == address);
+            if (item == null) rows.Remove(row); else row.Update(subnet, item, fields);
+            if (item == null || !Match(row)) Filter();
+            UpdateSelection();
+        };
+        var controls = new WrapPanel();
+        controls.Children.Add(Row(Label(T("Freeze")), pin, column, query));
+        batch.Margin = new Thickness(8, 0, 0, 0);
+        controls.Children.Add(batch);
+        var panel = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
+        controls.Margin = new Thickness(0, 0, 0, 8);
+        Attach(panel, controls);
+        panel.Children.Add(table);
+        return panel;
+    }
+}

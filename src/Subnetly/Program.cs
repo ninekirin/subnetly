@@ -15,6 +15,7 @@ public class App : Application
     {
         Name = "Subnetly";
         Styles.Add(new FluentTheme());
+        Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Subnetly/")) { Source = new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml") });
     }
 
     public override void OnFrameworkInitializationCompleted()

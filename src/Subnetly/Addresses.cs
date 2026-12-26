@@ -20,18 +20,6 @@ public partial class MainWindow
         return e.Status.ToString();
     }
 
-    static Control TableRow(params string[] values)
-    {
-        var row = new Grid { ColumnDefinitions = new("150,135,160,115,135,200" + string.Concat(Enumerable.Repeat(",160", values.Length - 6))), Margin = new(10, 6) };
-        for (int i = 0; i < values.Length; i++)
-        {
-            var label = Label(values[i], 13, i == 0);
-            Grid.SetColumn(label, i);
-            row.Children.Add(label);
-        }
-        return row;
-    }
-
     void ShowAddresses()
     {
         var s = vm.Current!;
@@ -70,18 +58,30 @@ public partial class MainWindow
         var layout = Stack(head, Label(summary), info, toolbar, legend, pager, area);
         layout.Margin = new(18);
         layout.MinWidth = 570;
-        center.Content = Scroll(layout);
+        refreshTable = null;
+        if (vm.Table)
+        {
+            layout.Children.Remove(area);
+            layout.MinWidth = 0;
+            var panel = new DockPanel();
+            Attach(panel, layout);
+            panel.Children.Add(area);
+            center.Content = panel;
+        }
+        else center.Content = Scroll(layout);
 
         void Render()
         {
             page.Text = (vm.Page + 1).ToString();
             prev.IsEnabled = vm.Page > 0;
             next.IsEnabled = vm.Page + 1 < vm.Pages;
+            if (vm.Table)
+            {
+                area.Content = BuildTable(s);
+                return;
+            }
             var grid = new Grid { ColumnDefinitions = new(string.Join(',', Enumerable.Repeat("*", 16))) };
             for (int i = 0; i < Math.Min(16, (n.Total + 15) / 16); i++) grid.RowDefinitions.Add(new RowDefinition(32, GridUnitType.Pixel));
-            var fields = vm.Data.Parameters();
-            var table = Stack(TableRow([T("IP"), T("Host"), T("Mac"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)]));
-            table.Spacing = 2; table.MinWidth = 900 + 160 * fields.Count;
             int count = 0;
             foreach (var entry in vm.Visible())
             {
@@ -99,10 +99,10 @@ public partial class MainWindow
                     Padding = new(0),
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                     VerticalAlignment = VerticalAlignment.Stretch,
-                    HorizontalContentAlignment = vm.Table ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
+                    HorizontalContentAlignment = HorizontalAlignment.Center,
                     MinHeight = 0,
                     MinWidth = 0,
-                    Content = vm.Table ? TableRow([entry.IP, entry.Host, entry.Mac, T(kind), entry.Port, entry.Description, .. fields.Select(f => values.GetValueOrDefault(f.Name, ""))]) : label,
+                    Content = label,
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
@@ -125,8 +125,6 @@ public partial class MainWindow
                     menu.Items.Add(item);
                 }
                 cell.ContextMenu = menu;
-                if (vm.Table) table.Children.Add(cell);
-                else
                 {
                     int offset = (int)(entry.Address - vm.Offset);
                     Grid.SetColumn(cell, offset % 16);
@@ -134,7 +132,7 @@ public partial class MainWindow
                     grid.Children.Add(cell);
                 }
             }
-            area.Content = count == 0 ? Label(T("None")) : vm.Table ? table : grid;
+            area.Content = count == 0 ? Label(T("None")) : grid;
         }
         input.KeyDown += (_, e) => { if (e.Key == Key.Enter && vm.FindNext()) { inspector.Content = null; Render(); } };
         input.TextChanged += (_, _) =>
@@ -172,6 +170,13 @@ public partial class MainWindow
             vm.Data.Change(() => vm.Data.Save(s, e));
             UpdateHistory();
             inspector.Content = null;
+            if (vm.Table && refreshTable != null)
+            {
+                refreshTable(e.Address);
+                var used = vm.Data.Used(s);
+                footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}  ·  {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
+                return;
+            }
             ShowAddresses();
             UpdateLayout();
             if (center.Content is ScrollViewer scroll) scroll.Offset = offset;

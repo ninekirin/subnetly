@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 [assembly: AvaloniaTestApplication(typeof(Subnetly.Tests.DesktopTests))]
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -23,6 +24,9 @@ public class DesktopTests
         {
             using var db = new Store(Path.Combine(dir.FullName, "ui.subnetly"), true);
             db.Save(new Subnet(0, "A", "Test", new("192.168.0.0/24")));
+            var net = db.Subnets().Single();
+            db.Save(net, new Entry(net.Net.Start + 6, State.DHCP));
+            db.Save(net, new Entry(net.Net.Start + 7, State.Reserved));
             using var vm = new Workspace(db);
             var window = new MainWindow(vm);
             window.Show();
@@ -51,25 +55,41 @@ public class DesktopTests
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
             Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
             Press(PhysicalKey.S);
-            Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!)).Host);
+            Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!, net.Net.Start + 5, net.Net.Start + 5)).Host);
             Press(PhysicalKey.Z);
-            Assert.Empty(db.Entries(vm.Current!));
+            Assert.Empty(db.Entries(vm.Current!, net.Net.Start + 5, net.Net.Start + 5));
             Press(PhysicalKey.Z, RawInputModifiers.Shift);
-            Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!)).Host);
+            Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!, net.Net.Start + 5, net.Net.Start + 5)).Host);
             Press(PhysicalKey.Digit2);
             Assert.True(vm.Table);
-            Assert.Contains(Controls<TextBlock>(), t => t.Text == "192.168.0.5");
             window.UpdateLayout();
-            ScrollViewer TableScroll() => Controls<ScrollViewer>().First(c => c.Extent.Height > 3000);
-            TableScroll().Offset = new Vector(0, 1600);
+            var table = Controls<DataGrid>().Single();
+            Assert.Equal(1, table.FrozenColumnCount);
+            Assert.True(table.CanUserResizeColumns);
+            var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
+            Assert.Equal(256, rows.Length);
+            table.ScrollIntoView(rows[130], table.Columns[0]);
             window.UpdateLayout();
-            var visible = Controls<TextBlock>().First(t => t.Text?.StartsWith("192.168.0.") == true && t.Text.Split('.').Last().All(char.IsDigit) && t.TranslatePoint(default, window)?.Y is > 300 and < 550);
+            DataGridRow Visible() => table.GetVisualDescendants().OfType<DataGridRow>().First(t => t.TranslatePoint(default, window)?.Y is > 400 and < 520);
+            var visible = Visible();
+            var before = visible.DataContext;
             var target = visible.TranslatePoint(new Point(3, 3), window)!.Value;
             window.MouseDown(target, Avalonia.Input.MouseButton.Left);
             window.MouseUp(target, Avalonia.Input.MouseButton.Left);
             Click("Save");
             window.UpdateLayout();
-            Assert.Equal(1600, TableScroll().Offset.Y, 1);
+            Assert.Same(before, Visible().DataContext);
+            table.SelectedItems.Clear();
+            table.SelectedItems.Add(rows[5]);
+            table.SelectedItems.Add(rows[6]);
+            Assert.Equal(2, table.SelectedItems.Count);
+            var release = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Batch") + " (2)"));
+            release.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var confirm = window.OwnedWindows.Single();
+            confirm.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, Texts.T("Release"))).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(net.Net.Start + 7, Assert.Single(db.Entries(net)).Address);
+            Press(PhysicalKey.Z);
+            Assert.Equal(3, db.Entries(net).Count());
             Press(PhysicalKey.W);
             Assert.False(vm.IsOpen);
             Assert.Equal("Subnetly", window.Title);
