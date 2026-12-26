@@ -15,3 +15,4 @@ Use .NET 10, C# 14, Avalonia, CommunityToolkit.Mvvm and Microsoft.Data.Sqlite. K
 - Keep SQLite user_version independent of the app version. Require confirmation and a backup before in-place migrations. Test cancellation, newer formats, and per-file table preferences.
 - Increment minor for features and patch for fixes. Package all six clean targets with scripts/package.sh and keep Release asset names compatible with ReleaseUpdate.
 - Preserve the full Excel workbook for round trips. Single and grouped reports export saved addresses with selected columns and no extra parameter sheet.
+- Test update replacement and rollback only in isolated temporary directories. Keep user data outside application bundles and preserve unrelated files during updates.
