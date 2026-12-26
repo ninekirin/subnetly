@@ -111,10 +111,9 @@ public partial class MainWindow : Window
         inspector = new(); center = new(); footer = Label("");
         search = null;
         var root = new DockPanel();
-        var status = new DockPanel { Margin = new(18, 9) };
-        Attach(status, Label(T("Brand"), 12), Avalonia.Controls.Dock.Right);
-        status.Children.Add(footer);
-        Attach(root, status, Avalonia.Controls.Dock.Bottom);
+        footer.Margin = new(18, 9);
+        footer.IsVisible = vm.Current != null;
+        Attach(root, footer, Avalonia.Controls.Dock.Bottom);
         var side = new DockPanel { Width = 222, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
         var files = Btn("Data", () => { });
