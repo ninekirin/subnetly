@@ -94,13 +94,15 @@ public partial class MainWindow
         }
     }
 
+    static string MenuTitle(string key) => T(key == "Search" ? "SearchCommand" : key);
+
     Button MenuButton(string name, string[] keys)
     {
         var button = Btn(name, () => { });
         var menu = new MenuFlyout();
         foreach (var key in keys)
         {
-            var item = new MenuItem { Header = T(key), InputGesture = Shortcuts.GetValueOrDefault(key), IsEnabled = Enabled(key) };
+            var item = new MenuItem { Header = MenuTitle(key), InputGesture = Shortcuts.GetValueOrDefault(key), IsEnabled = Enabled(key) };
             item.Click += (_, _) => InvokeCommand(key);
             menu.Opening += (_, _) => item.IsEnabled = Enabled(key);
             menu.Items.Add(item);

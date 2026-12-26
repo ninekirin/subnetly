@@ -45,6 +45,16 @@ public partial class MainWindow
             catch (Exception ex) { Error(d, ex); }
         }, true);
         save.IsDefault = true;
+        if (submit == "Save")
+        {
+            ToolTip.SetTip(save, Hint("Save"));
+            d.KeyDown += (_, e) =>
+            {
+                if (!Shortcuts["Save"].Matches(e)) return;
+                e.Handled = true;
+                save.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            };
+        }
         body.Children.Add(Row(Btn("Cancel", d.Close), save));
         _ = d.ShowDialog(this);
     }
@@ -106,7 +116,7 @@ public partial class MainWindow
 
     void About()
     {
-        var body = Stack(Label("Subnetly   0.1.0", 22, true), Label(T("Tag")), Label(T("Brand")));
+        var body = Stack(Label($"Subnetly   {typeof(App).Assembly.GetName().Version!.ToString(3)}", 22, true), Label(T("Tag")), Label(T("Brand")));
         var d = Dialog("About", body);
         body.Children.Add(Btn("Close", d.Close));
         _ = d.ShowDialog(this);

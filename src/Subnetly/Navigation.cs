@@ -63,7 +63,7 @@ public partial class MainWindow
             menu.Opening += (_, _) => RefreshNativeCommands();
             foreach (var key in keys)
             {
-                var item = new NativeMenuItem(T(key)) { Gesture = Shortcuts.GetValueOrDefault(key) };
+                var item = new NativeMenuItem(MenuTitle(key)) { Gesture = Shortcuts.GetValueOrDefault(key) };
                 item.Click += (_, _) => InvokeCommand(key);
                 menu.Items.Add(item);
                 nativeItems[key] = item;

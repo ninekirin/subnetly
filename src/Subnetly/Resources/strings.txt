@@ -13,9 +13,9 @@ Open|Open file|打开文件|開啟檔案|開啟檔案
 Backup|Back up|备份|備份|備份
 Restore|Restore as new file|恢复为新文件|還原為新檔案|還原為新檔案
 Import|Import CSV|导入 CSV|匯入 CSV|匯入 CSV
-Excel|Export Excel (.xlsx)|导出 Excel (.xlsx)|匯出 Excel (.xlsx)|匯出 Excel (.xlsx)
+Excel|Export all subnets to Excel…|导出全部子网到 Excel…|匯出所有子網至 Excel…|匯出所有子網路至 Excel…
 ExcelLimit|Excel supports 1,048,574 records and 32,767 characters per cell. Use CSV for larger data.|Excel 最多可导出 1,048,574 条记录，每格最多 32,767 个字符。数据超限时请使用 CSV。|Excel 最多可匯出 1,048,574 筆記錄，每格最多 32,767 個字元。超出限制時請使用 CSV。|Excel 最多可匯出 1,048,574 筆紀錄，每格最多 32,767 個字元。超出限制時請使用 CSV。
-Export|Export CSV|导出 CSV|匯出 CSV|匯出 CSV
+Export|Export subnet to CSV…|导出当前子网到 CSV…|匯出目前子網至 CSV…|匯出目前子網路至 CSV…
 Add|Add subnet|添加子网|新增子網|新增子網路
 Edit|Edit|编辑|編輯|編輯
 Delete|Delete|删除|刪除|刪除
@@ -104,3 +104,5 @@ AddSelected|Save selected|保存所选|儲存所選|儲存所選
 NeighborHint|Cached devices may be offline. Select devices to save.|缓存设备可能已离线，请勾选要保存的设备。|快取裝置可能已離線，請勾選要儲存的裝置。|快取裝置可能已離線，請勾選要儲存的裝置。
 BonjourOff|Bonjour unavailable|Bonjour 不可用|Bonjour 無法使用|Bonjour 無法使用
 Bonjour|Bonjour|Bonjour|Bonjour|Bonjour
+SearchCommand|Find address|查找地址|尋找位址|尋找位址
+NetworkPermission|Subnetly uses Bonjour and checks known devices on the selected network.|Subnetly 使用 Bonjour 查找所选网络中的设备，并检查已知设备的响应。|Subnetly 使用 Bonjour 尋找所選網絡中的裝置，並檢查已知裝置的回應。|Subnetly 使用 Bonjour 尋找所選網路中的裝置，並檢查已知裝置的回應。
