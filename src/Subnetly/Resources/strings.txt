@@ -125,3 +125,5 @@ Unnamed|Leave blank|留空|留空|留空
 RemoveField|Delete field and its values on save|删除参数（保存时清除相关值）|刪除參數（儲存時清除相關值）|刪除參數（儲存時清除相關值）
 ReplaceAsk|Replace the contents of this file?|替换该文件的全部内容？|取代此檔案的全部內容？|取代此檔案的全部內容？
 Replace|Replace|替换|取代|取代
+Reveal|Open file location|打开文件位置|開啟檔案位置|開啟檔案位置
+Finder|Show in Finder|在访达中显示|在 Finder 中顯示|在 Finder 中顯示

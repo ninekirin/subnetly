@@ -62,7 +62,7 @@ public partial class MainWindow
 
     bool Enabled(string key) => key switch
     {
-        "Backup" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
+        "Backup" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
         "Save" => inspector.Content != null && saveEditor != null,
         "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
         "Undo" => vm.IsOpen && vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
@@ -97,7 +97,12 @@ public partial class MainWindow
         }
     }
 
-    static string MenuTitle(string key) => T(key == "Search" ? "SearchCommand" : key);
+    static string MenuTitle(string key) => T(key switch
+    {
+        "Search" => "SearchCommand",
+        "Reveal" when OperatingSystem.IsMacOS() => "Finder",
+        _ => key
+    });
 
     Button MenuButton(string name, string[] keys)
     {

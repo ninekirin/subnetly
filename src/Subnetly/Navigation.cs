@@ -78,7 +78,7 @@ public partial class MainWindow
         menuBar = bar;
     }
 
-    static readonly string[] FileKeys = ["New", "Open", "CloseFile", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
+    static readonly string[] FileKeys = ["New", "Open", "Reveal", "CloseFile", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
     void Sidebar(DockPanel side)
     {
         bool sameFile = shownStore == vm.Data;

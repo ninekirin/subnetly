@@ -80,6 +80,8 @@ public class DesktopTests
             var menu = Assert.IsType<MenuFlyout>(files.Flyout);
             foreach (var key in new[] { "Excel", "Export", "ReadExcel" })
                 Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.IsEnabled && Equals(item.Header, Texts.T(key)));
+            Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.IsEnabled &&
+                Equals(item.Header, Texts.T(OperatingSystem.IsMacOS() ? "Finder" : "Reveal")));
             var toolbox = Assert.IsType<MenuFlyout>(Controls<Button>().Single(b => Equals(b.Content, Texts.T("Tools"))).Flyout);
             Assert.Contains(toolbox.Items.OfType<MenuItem>(), item => Equals(item.Header, Texts.T("Discover")) && item.InputGesture?.Key == Key.D);
             Assert.DoesNotContain(Controls<Button>(), b => Equals(b.Content, Texts.T("Discover")));

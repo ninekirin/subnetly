@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -151,6 +152,17 @@ public partial class MainWindow
     {
         try
         {
+            if (key == "Reveal")
+            {
+                var pathToFile = Path.GetFullPath(vm.Data.Path);
+                var launch = OperatingSystem.IsMacOS()
+                    ? new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", pathToFile } }
+                    : OperatingSystem.IsWindows()
+                        ? new ProcessStartInfo("explorer.exe") { Arguments = $"/select,\"{pathToFile}\"" }
+                        : new ProcessStartInfo("xdg-open") { ArgumentList = { Path.GetDirectoryName(pathToFile)! } };
+                using var process = Process.Start(launch);
+                return;
+            }
             if (key == "ReadExcel") { await ImportExcel(); return; }
             var exporting = key is "Excel" or "Export";
             var subnet = vm.Current;
