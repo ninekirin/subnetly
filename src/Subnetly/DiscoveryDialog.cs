@@ -1,0 +1,103 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using static Subnetly.Texts;
+namespace Subnetly;
+
+public partial class MainWindow
+{
+    void Discover()
+    {
+        LocalNetwork[] networks;
+        try { networks = LocalNetwork.Connected().ToArray(); }
+        catch (Exception e) { Error(this, e); return; }
+        if (networks.Length == 0)
+        {
+            _ = Dialog("Discover", Label(T("NoNetwork"))).ShowDialog(this);
+            return;
+        }
+        var adapters = new ComboBox { ItemsSource = networks.Select(n => $"{n.Adapter.Name}   {n.Address}   ·   {n.Net}").ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var info = Stack();
+        var devices = Stack();
+        var target = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var panel = Stack(adapters, info, Label(T("Target")), target);
+        var dialog = Dialog("Discover", panel, 700);
+        var stop = new CancellationTokenSource();
+        dialog.Closed += (_, _) => { stop.Cancel(); stop.Dispose(); };
+        var selected = new List<(CheckBox Box, Device Device)>();
+        List<Subnet> matches = [];
+        var save = Btn("AddSelected", () =>
+        {
+            try
+            {
+                var net = networks[adapters.SelectedIndex];
+                var chosen = selected.Where(p => p.Box.IsChecked == true).Select(p => p.Device).ToList();
+                if (chosen.Count == 0) return;
+                var subnet = target.SelectedIndex < matches.Count ? matches[target.SelectedIndex] :
+                    new Subnet(0, T("Discover"), net.Adapter.Name, net.Net, net.Gateway, Notes: $"{T("Dns")}  {net.DnsServers}");
+                vm.Data.Change(() => vm.Select(vm.Data.ApplyDevices(subnet, chosen)));
+                filterText = "";
+                dialog.Close(); Build();
+            }
+            catch (Exception ex) { Error(dialog, ex); }
+        }, true);
+        void SelectInterface()
+        {
+            selected.Clear(); devices.Children.Clear(); info.Children.Clear(); save.IsEnabled = false;
+            var n = networks[adapters.SelectedIndex];
+            info.Children.Add(Label($"{T("Mask")}  {Network.Ip(n.Net.Mask)}      {T("Gateway")}  {n.Gateway}"));
+            info.Children.Add(new SelectableTextBlock { Text = $"{T("Dns")}  {n.DnsServers}", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            matches = vm.Data.Subnets().Where(s => s.Net.ToString() == n.Net.ToString()).ToList();
+            var labels = matches.Select(s => $"{s.Folder}  ·  {s.Name}  {s.Net}").ToList();
+            if (!matches.Any(s => s.Folder == T("Discover"))) labels.Add(T("Add"));
+            target.ItemsSource = labels;
+            target.SelectedIndex = Math.Max(0, matches.FindIndex(s => s.Id == vm.Current?.Id));
+        }
+        var browse = Btn("Browse", () => { });
+        browse.Click += async (_, _) =>
+        {
+            var token = stop.Token;
+            adapters.IsEnabled = browse.IsEnabled = save.IsEnabled = false;
+            devices.Children.Clear(); selected.Clear();
+            devices.Children.Add(Label(T("Looking")));
+            try
+            {
+                var result = await networks[adapters.SelectedIndex].Discover(token);
+                if (token.IsCancellationRequested) return;
+                devices.Children.Clear();
+                if (!result.Bonjour) devices.Children.Add(Label(T("BonjourOff")));
+                foreach (var device in result.Devices)
+                {
+                    var e = device.Entry;
+                    var check = new CheckBox { Content = Label($"{e.IP}     {e.Mac}     {e.Host}    ·    {T(device.Source)}"), IsChecked = device.Source != "Neighbors" };
+                    if (device.Service != "") ToolTip.SetTip(check, device.Service);
+                    selected.Add((check, device)); devices.Children.Add(check);
+                }
+                save.IsEnabled = selected.Count > 0;
+            }
+            catch (Exception ex) { if (!token.IsCancellationRequested) Error(dialog, ex); }
+            finally { adapters.IsEnabled = browse.IsEnabled = true; }
+        };
+        adapters.SelectionChanged += (_, _) => SelectInterface();
+        panel.Children.Add(Row(browse, save, Btn("Close", dialog.Close)));
+        panel.Children.Add(Label(T("NeighborHint")));
+        panel.Children.Add(new ScrollViewer { Content = devices, MaxHeight = 320 });
+        SelectInterface();
+        _ = dialog.ShowDialog(this);
+    }
+}
+
+public sealed partial class Store
+{
+    public Subnet ApplyDevices(Subnet s, IEnumerable<Device> devices)
+    {
+        using var tx = db.BeginTransaction();
+        if (s.Id == 0) s = s with { Id = Save(s) };
+        foreach (var device in devices)
+        {
+            long ip = device.Entry.Address;
+            Save(s, device.Merge(Entries(s, ip, ip).FirstOrDefault()));
+        }
+        tx.Commit();
+        return s;
+    }
+}

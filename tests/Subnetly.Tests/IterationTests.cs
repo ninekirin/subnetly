@@ -71,3 +71,17 @@ public class RoundTripTests
         finally { dir.Delete(true); }
     }
 }
+
+public class LocalNetworkTests
+{
+    [Fact]
+    public void ReadsNeighborsWithinInterfaceAndPreservesManualFields()
+    {
+        string arp = "? (10.0.0.2) at 0:a:bb:cc:d:e on en0\n 10.0.0.3   aa-bb-cc-dd-ee-01 dynamic\n? (10.1.0.2) at 0:1:2:3:4:5";
+        var rows = LocalNetwork.Neighbors(arp, new("10.0.0.0/24")).ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.Equal("00:0A:BB:CC:0D:0E", rows[0].Mac);
+        var old = new Entry(rows[0].Address, State.Reserved, "known", Port: "sw1");
+        Assert.Equal(old with { Mac = rows[0].Mac }, new Device(rows[0], "Neighbors").Merge(old));
+    }
+}

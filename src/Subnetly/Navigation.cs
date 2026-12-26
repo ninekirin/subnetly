@@ -62,6 +62,7 @@ public partial class MainWindow
         Item(edit, "Add", () => SubnetForm(null));
         var tools = Section("Tools");
         Item(tools, "Calc", Calculator);
+        Item(tools, "Discover", Discover);
         Item(tools, "Fields", Fields);
         Item(tools, "Settings", Settings);
         Item(tools, "About", About);
@@ -109,7 +110,7 @@ public partial class MainWindow
         }
         filter.TextChanged += (_, _) => { filterText = Value(filter); Render(); };
         order.SelectionChanged += (_, _) => { if (order.SelectedIndex >= 0) { sort = order.SelectedIndex; Render(); } };
-        Attach(side, Stack(Row(undoButton, redoButton, Btn("Fields", Fields)), filter, order));
+        Attach(side, Stack(Btn("Discover", Discover), Row(undoButton, redoButton, Btn("Fields", Fields)), filter, order));
         side.Children.Add(new ScrollViewer { Content = list });
         Render();
     }

@@ -1,0 +1,144 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
+using Zeroconf;
+
+namespace Subnetly;
+
+public record Device(Entry Entry, string Source, string Service = "")
+{
+    public Entry Merge(Entry? prior)
+    {
+        if (prior == null) return Entry;
+        return prior with
+        {
+            Host = prior.Host == "" ? Entry.Host : prior.Host,
+            Mac = prior.Mac == "" ? Entry.Mac : prior.Mac,
+            Status = prior.Status == State.Available ? State.Assigned : prior.Status
+        };
+    }
+}
+
+public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network Net, string Gateway, string DnsServers)
+{
+    public static IEnumerable<LocalNetwork> Connected()
+    {
+        foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+            var settings = nic.GetIPProperties();
+            foreach (var addr in settings.UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork))
+            {
+                var net = new Network($"{addr.Address}/{addr.PrefixLength}");
+                string gateway = "";
+                try
+                {
+                    gateway = settings.GatewayAddresses.Select(g => g.Address).FirstOrDefault(ip =>
+                        ip.AddressFamily == AddressFamily.InterNetwork && net.Contains(Network.Parse(ip.ToString())))?.ToString() ?? "";
+                }
+                catch (PlatformNotSupportedException) { }
+                yield return new(nic, addr.Address, net, gateway, string.Join(", ", settings.DnsAddresses));
+            }
+        }
+    }
+
+    // Read only the selected interface's IPv4 neighbor cache.
+    public static IEnumerable<Entry> Neighbors(string text, Network net)
+    {
+        foreach (string line in text.Split('\n'))
+        {
+            var match = Regex.Match(line, @"(?<ip>\d{1,3}(?:\.\d{1,3}){3})\)?\s+(?:at\s+)?(?<mac>[a-fA-F0-9]{1,2}(?:[:-][a-fA-F0-9]{1,2}){5})(?:\s|$)");
+            if (!match.Success) continue;
+            long ip;
+            try { ip = Network.Parse(match.Groups["ip"].Value); } catch (FormatException) { continue; }
+            if (!net.Contains(ip)) continue;
+            var mac = string.Join(":", match.Groups["mac"].Value.Split(':', '-').Select(b => b.PadLeft(2, '0').ToUpperInvariant()));
+            if (mac is "FF:FF:FF:FF:FF:FF" or "00:00:00:00:00:00") continue;
+            yield return new(ip, State.Assigned, Mac: mac);
+        }
+    }
+
+    async Task<string> Cache(CancellationToken token)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            var lines = await File.ReadAllLinesAsync("/proc/net/arp", token);
+            return string.Join("\n", lines.Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .Where(c => c.Length >= 6 && c[5] == Adapter.Name).Select(c => $"{c[0]} {c[3]}"));
+        }
+        var info = new ProcessStartInfo { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+        if (OperatingSystem.IsMacOS())
+        {
+            info.FileName = "/usr/sbin/arp";
+            foreach (var arg in new[] { "-an", "-i", Adapter.Name }) info.ArgumentList.Add(arg);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            info.FileName = Path.Combine(Environment.SystemDirectory, "arp.exe");
+            foreach (var arg in new[] { "-a", "-N", Address.ToString() }) info.ArgumentList.Add(arg);
+        }
+        else return "";
+        using var process = Process.Start(info)!;
+        return await process.StandardOutput.ReadToEndAsync(token);
+    }
+
+    public async Task<(List<Device> Devices, bool Bonjour)> Discover(CancellationToken token)
+    {
+        var devices = new Dictionary<long, Device>();
+        long own = Network.Parse(Address.ToString());
+        devices[own] = new(new(own, State.Assigned, Dns.GetHostName(), MacAddress.Normalize(Adapter.GetPhysicalAddress().ToString())), "Local");
+        bool bonjour = true;
+        try
+        {
+            var domains = await ZeroconfResolver.BrowseDomainsAsync(TimeSpan.FromSeconds(2), 1, 100, null, token, [Adapter]);
+            var services = domains.Select(g => g.Key).Where(k => k.EndsWith(".local.", StringComparison.OrdinalIgnoreCase))
+                .Concat(["_workstation._tcp.local.", "_ipp._tcp.local.", "_airplay._tcp.local.", "_smb._tcp.local."]).Distinct().Take(64);
+            var hosts = await ZeroconfResolver.ResolveAsync(services, TimeSpan.FromSeconds(2), 1, 100, null, token, [Adapter]);
+            foreach (var host in hosts)
+                foreach (var value in host.IPAddresses)
+                {
+                    if (!IPAddress.TryParse(value, out var addr) || addr.AddressFamily != AddressFamily.InterNetwork) continue;
+                    long ip = Network.Parse(addr.ToString());
+                    if (ip == own || !Net.Contains(ip)) continue;
+                    var description = string.Join(", ", host.Services.Keys);
+                    devices[ip] = new(new(ip, State.Assigned, host.DisplayName ?? "", Description: description), "Bonjour", description);
+                }
+        }
+        catch (Exception) when (!token.IsCancellationRequested) { bonjour = false; }
+        try
+        {
+            foreach (var row in Neighbors(await Cache(token), Net))
+            {
+                if (devices.TryGetValue(row.Address, out var found))
+                    devices[row.Address] = found with { Entry = found.Entry with { Mac = row.Mac } };
+                else devices[row.Address] = new(row, "Neighbors");
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested) { }
+        var result = devices.Values.OrderBy(d => d.Entry.Address).ToArray();
+        // Confirm known neighbors only. No user-supplied address ranges or ports.
+        await Parallel.ForEachAsync(Enumerable.Range(0, result.Length), new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = token }, async (i, ct) =>
+        {
+            var device = result[i];
+            if (device.Source != "Neighbors") return;
+            var ip = IPAddress.Parse(device.Entry.IP);
+            try
+            {
+                using var ping = new Ping();
+                if ((await ping.SendPingAsync(ip, 500).WaitAsync(ct)).Status == IPStatus.Success)
+                    device = device with { Source = "Active" };
+            }
+            catch (Exception) when (!ct.IsCancellationRequested) { }
+            try
+            {
+                var name = (await Dns.GetHostEntryAsync(ip).WaitAsync(TimeSpan.FromSeconds(1), ct)).HostName;
+                if (name != device.Entry.IP) device = device with { Entry = device.Entry with { Host = name } };
+            }
+            catch (Exception) when (!ct.IsCancellationRequested) { }
+            result[i] = device;
+        });
+        return (result.ToList(), bonjour);
+    }
+}

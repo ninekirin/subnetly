@@ -91,3 +91,16 @@ ImportNew|Import as new file|导入为新文件|匯入為新檔案|匯入為新�
 Prefix|Default prefix for addresses without CIDR|未指定 CIDR 时的默认前缀|沒有 CIDR 時的預設前綴|沒有 CIDR 時的預設前綴
 Reading|Reading workbook…|正在解析工作簿…|正在讀取活頁簿…|正在讀取活頁簿…
 InvalidWorkbook|Check the IP headers, subnet ranges and workbook format.|请检查 IP 表头、子网范围和工作簿格式。|請檢查 IP 欄名、子網範圍和活頁簿格式。|請檢查 IP 欄名、子網路範圍和活頁簿格式。
+Discover|Local network|本机网络|本機網絡|本機網路
+Browse|Discover devices|探测设备|探索裝置|探索裝置
+Local|This computer|本机|本機|本機
+Neighbors|Neighbor cache|邻居缓存|鄰居快取|鄰居快取
+Active|Responded|已响应|已回應|已回應
+Dns|DNS|DNS|DNS|DNS
+Looking|Discovering devices…|正在探测设备…|正在探索裝置…|正在探索裝置…
+NoNetwork|No connected IPv4 interface|没有已连接的 IPv4 网卡|沒有已連線的 IPv4 介面|沒有已連線的 IPv4 介面
+Target|Destination|保存到|儲存到|儲存到
+AddSelected|Save selected|保存所选|儲存所選|儲存所選
+NeighborHint|Cached devices may be offline. Select devices to save.|缓存设备可能已离线，请勾选要保存的设备。|快取裝置可能已離線，請勾選要儲存的裝置。|快取裝置可能已離線，請勾選要儲存的裝置。
+BonjourOff|Bonjour unavailable|Bonjour 不可用|Bonjour 無法使用|Bonjour 無法使用
+Bonjour|Bonjour|Bonjour|Bonjour|Bonjour
