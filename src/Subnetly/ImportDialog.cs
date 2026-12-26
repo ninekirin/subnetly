@@ -107,6 +107,7 @@ public partial class MainWindow
     {
         var table = new DataGrid
         {
+            CanUserReorderColumns = false,
             AutoGenerateColumns = false,
             IsReadOnly = true,
             CanUserResizeColumns = true,
@@ -128,6 +129,17 @@ public partial class MainWindow
         Add("Name", "Subnet.Name", 185);
         Add("Cidr", "Subnet.Net", 165);
         Add("Records", "Entries.Count", 90);
+        EnableSizing(table, (row, col) =>
+        {
+            var block = (WorkbookImport.Block)row;
+            return col.DisplayIndex switch
+            {
+                0 => block.Subnet.Folder,
+                1 => block.Subnet.Name,
+                2 => block.Subnet.Net.ToString(),
+                _ => block.Entries.Count.ToString()
+            };
+        });
         return table;
     }
 }

@@ -84,6 +84,8 @@ public partial class MainWindow
             table.Columns.Add(col);
         }
         table.FrozenColumnCount = keys.Count(pinned.Contains);
+        var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
+        EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]]);
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 1, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();

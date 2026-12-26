@@ -17,6 +17,45 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void LastPreviewColumnSupportsDragAndDoubleClick()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        var window = new Window { Width = 720, Height = 350 };
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "db"), true);
+            db.Save(new(0, "A", "Lab", new("10.0.0.0/24")));
+            var file = Path.Combine(dir.FullName, "test.xlsx");
+            AddressExport.Save(file, db);
+            var table = MainWindow.PreviewTable(WorkbookImport.Read(file));
+            window.Content = table;
+            window.Show();
+            window.UpdateLayout();
+            var column = table.Columns[3];
+            var header = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
+                .Single(h => Equals(h.Content, column.Header));
+            Point Edge() => header.TranslatePoint(new Point(header.Bounds.Width - 7, 12), window)!.Value;
+            var start = Edge();
+            var end = new Point(start.X + 42, start.Y);
+            var width = column.ActualWidth;
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            window.UpdateLayout();
+            Assert.Equal(width + 42, column.ActualWidth, 1);
+            var edge = Edge();
+            for (int i = 0; i < 2; i++)
+            {
+                window.MouseDown(edge, MouseButton.Left);
+                window.MouseUp(edge, MouseButton.Left);
+            }
+            window.UpdateLayout();
+            Assert.True(column.ActualWidth < width + 42);
+        }
+        finally { window.Close(); dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void EditMatrixAndSwitchToTable()
     {
         var dir = Directory.CreateTempSubdirectory();
