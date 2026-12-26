@@ -605,14 +605,27 @@ public class DesktopTests
             Assert.Equal(edges, HeaderEdges());
             var grid = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
             Assert.Equal(256, grid.Children.Count);
-            var cell = grid.Children[5];
-            var point = cell.TranslatePoint(new Point(10, 10), window)!.Value;
-            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
-            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            void ClickCell(int index)
+            {
+                var point = grid.Children[index].TranslatePoint(new Point(10, 10), window)!.Value;
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                window.UpdateLayout();
+                Assert.Contains(Controls<TextBlock>(), b => b.Text == $"192.168.0.{index}");
+            }
+            ClickCell(0);
             Assert.DoesNotContain(Controls<Button>(), b => Equals(b.Content, Texts.T("Save")));
-            window.MouseDown(point, MouseButton.Left);
-            window.MouseUp(point, MouseButton.Left);
+            Controls<Button>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("Close")))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             window.UpdateLayout();
+            ClickCell(5);
+            Assert.Contains(Controls<Button>(), b => Equals(b.Content, Texts.T("Save")));
+            var draft = Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "");
+            draft.Text = "001122334455";
+            ClickCell(5);
+            Assert.Contains(draft, Controls<TextBox>());
+            Assert.False(string.IsNullOrEmpty(draft.Text));
+            draft.Text = "";
             var splitter = Controls<Border>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("ResizeEditor")));
             var editor = Assert.IsType<DockPanel>(splitter.Parent);
             Assert.Contains(Controls<Button>(), b => Equals(ToolTip.GetTip(b), Texts.T("Close")));

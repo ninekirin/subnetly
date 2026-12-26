@@ -163,9 +163,8 @@ public partial class MainWindow
                     if (selectedCell != null) selectedCell.BorderBrush = null;
                     selectedCell = cell;
                     cell.BorderBrush = Outline;
-                    if (inspector.Content != null && editingAddress != entry.Address) Inspect(s, entry, false);
+                    if (inspector.Content == null || editingAddress != entry.Address) Inspect(s, entry, true);
                 };
-                cell.DoubleTapped += (_, _) => Inspect(s, entry, true);
                 var menu = new ContextMenu();
                 foreach (string key in new[] { "Copy", "Edit", "Release" })
                 {
