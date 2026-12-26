@@ -1,0 +1,181 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using static Subnetly.Texts;
+
+namespace Subnetly;
+
+public partial class MainWindow
+{
+    internal static ScrollViewer ReorderList<TItem>(List<TItem> items, Func<TItem, Control> content, Action? finished = null)
+    {
+        const double pitch = 42;
+        var canvas = new Canvas { Height = items.Count * pitch, ClipToBounds = true };
+        var scroll = new ScrollViewer { Content = canvas, Height = Math.Clamp(canvas.Height, 64, 220) };
+        var rows = new List<DockPanel>();
+        void Position()
+        {
+            for (int i = 0; i < rows.Count; i++) Canvas.SetTop(rows[i], i * pitch);
+        }
+        canvas.SizeChanged += (_, _) =>
+        {
+            foreach (var row in rows) row.Width = canvas.Bounds.Width;
+        };
+        foreach (var item in items)
+        {
+            var row = new DockPanel { Height = pitch - 4 };
+            var handle = new Border
+            {
+                Width = 32,
+                Background = Tint,
+                CornerRadius = new(4),
+                Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
+                Child = new PathIcon
+                {
+                    Width = 9,
+                    Height = 15,
+                    Data = Geometry.Parse("M0 0h3v3h-3z M6 0h3v3h-3z M0 6h3v3h-3z M6 6h3v3h-3z M0 12h3v3h-3z M6 12h3v3h-3z")
+                }
+            };
+            ToolTip.SetTip(handle, T("Drag"));
+            Attach(row, handle, Dock.Left);
+            row.Children.Add(content(item));
+            canvas.Children.Add(row);
+            rows.Add(row);
+            double grab = 0;
+            bool changed = false;
+            handle.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+                grab = e.GetPosition(row).Y;
+                changed = false;
+                row.ZIndex = 1;
+                row.Opacity = .87;
+                handle.Background = Accent;
+                e.Pointer.Capture(handle);
+            };
+            handle.PointerMoved += (_, e) =>
+            {
+                if (e.Pointer.Captured != handle) return;
+                var viewportY = e.GetPosition(scroll).Y;
+                if (viewportY < 20 || viewportY > scroll.Bounds.Height - 20)
+                    scroll.Offset += new Vector(0, viewportY < 20 ? -16 : 16);
+                var top = Math.Clamp(e.GetPosition(canvas).Y - grab, 0, canvas.Height - pitch);
+                int from = rows.IndexOf(row);
+                int to = Math.Clamp((int)Math.Round(top / pitch), 0, rows.Count - 1);
+                if (from != to)
+                {
+                    rows.RemoveAt(from);
+                    rows.Insert(to, row);
+                    var moving = items[from];
+                    items.RemoveAt(from);
+                    items.Insert(to, moving);
+                    changed = true;
+                    Position();
+                }
+                Canvas.SetTop(row, top);
+            };
+            handle.PointerReleased += (_, e) =>
+            {
+                if (e.Pointer.Captured == handle) e.Pointer.Capture(null);
+            };
+            handle.PointerCaptureLost += (_, _) =>
+            {
+                row.ZIndex = 0;
+                row.Opacity = 1;
+                handle.Background = Tint;
+                Position();
+                if (changed) finished?.Invoke();
+            };
+        }
+        Position();
+        return scroll;
+    }
+
+    private sealed record SubnetGroup(string Name, List<Subnet> Subnets);
+
+    void Arrange()
+    {
+        var original = vm.Data.Subnets();
+        var groups = original.GroupBy(s => s.Folder).Select(g => new SubnetGroup(g.Key, g.ToList())).ToList();
+        string GroupName(SubnetGroup group) => group.Name == "" ? T("Ungrouped") : group.Name;
+        var subnets = new ContentControl();
+        var selected = groups.FirstOrDefault(g => g.Name == vm.Current?.Folder) ?? groups.First();
+        var heading = Label(GroupName(selected), 13, true);
+        void Select(SubnetGroup group)
+        {
+            heading.Text = GroupName(group);
+            subnets.Content = ReorderList(group.Subnets, subnet => Box(Label(
+                string.IsNullOrWhiteSpace(subnet.Name) ? subnet.Net.ToString() : $"{subnet.Name}   ·   {subnet.Net}"), 8));
+        }
+        var groupList = ReorderList(groups, group =>
+        {
+            var button = Btn("Group", () => Select(group));
+            button.Content = GroupName(group);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            return button;
+        });
+        Select(selected);
+        Form("Arrange", Stack(Label(T("ArrangeHint")), Label(T("Group"), 13, true), groupList, heading, subnets), () =>
+        {
+            var ordered = groups.SelectMany(g => g.Subnets).ToList();
+            if (!ordered.Select(s => s.Id).SequenceEqual(original.Select(s => s.Id)))
+                vm.Data.Change(() => vm.Data.Reorder(ordered));
+            sort = 0;
+        });
+    }
+
+    private sealed class FieldDraft(string? original, string name, string[] options)
+    {
+        public string? Original { get; } = original;
+        public string Name { get; set; } = name;
+        public string[] Options { get; set; } = options;
+    }
+
+    void Fields()
+    {
+        var fields = vm.Data.Parameters().Select(p => new FieldDraft(p.Name, p.Name, p.Options)).ToList();
+        var list = new ContentControl();
+        var editor = new ContentControl();
+        var labels = new Dictionary<FieldDraft, Button>();
+        void Select(FieldDraft draft)
+        {
+            var panel = Stack();
+            var name = Field(panel, "Name", draft.Name);
+            var options = Field(panel, "Options", string.Join(Environment.NewLine, draft.Options));
+            options.AcceptsReturn = true;
+            options.Height = 120;
+            name.TextChanged += (_, _) =>
+            {
+                draft.Name = Value(name);
+                labels[draft].Content = draft.Name == "" ? T("NewField") : draft.Name;
+            };
+            options.TextChanged += (_, _) => draft.Options = Value(options).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            editor.Content = panel;
+        }
+        void Render()
+        {
+            labels.Clear();
+            list.Content = ReorderList(fields, draft =>
+            {
+                var button = Btn("Edit", () => Select(draft));
+                button.Content = draft.Name == "" ? T("NewField") : draft.Name;
+                button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                labels[draft] = button;
+                return button;
+            });
+        }
+        Render();
+        if (fields.Count > 0) Select(fields[0]);
+        Form("Fields", Stack(Label(T("ArrangeHint")), list, Btn("NewField", () =>
+        {
+            var draft = new FieldDraft(null, "", []);
+            fields.Add(draft);
+            Render();
+            Select(draft);
+        }), editor), () => vm.Data.Change(() => vm.Data.UpdateParameters(
+            fields.Select(f => (f.Original, new Parameter(f.Name, f.Options))).ToList())));
+    }
+}

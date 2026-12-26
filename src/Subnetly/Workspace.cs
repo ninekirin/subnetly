@@ -37,6 +37,7 @@ public partial class Workspace : ObservableObject, IDisposable
     [ObservableProperty] private string query = "";
     [ObservableProperty] private State? filter;
     [ObservableProperty] private bool table;
+    public bool HideAvailable { get; set; }
     public long Pages => ((Current?.Net.Total ?? 1) + 255) / 256;
     public long Offset => Current!.Net.Start + Page * 256;
 
@@ -97,11 +98,12 @@ public partial class Workspace : ObservableObject, IDisposable
     public bool FindNext()
     {
         var s = Current!;
-        if (Query.Length == 0 && Filter is null or State.Available) return false;
+        if (!HideAvailable && Query.Length == 0 && Filter is null or State.Available) return false;
         var next = Offset + 256;
         var candidates = Data.Entries(s, next).Concat(Data.Entries(s, 0, next - 1));
         foreach (var e in candidates)
         {
+            if (HideAvailable && Effective(s, e) == State.Available) continue;
             if (Filter != null && Effective(s, e) != Filter) continue;
             if (!Matches(e)) continue;
             Page = (e.Address - s.Net.Start) / 256;
@@ -121,6 +123,7 @@ public partial class Workspace : ObservableObject, IDisposable
         for (long ip = Offset; ip <= last; ip++)
         {
             var e = records.GetValueOrDefault(ip) ?? new Entry(ip);
+            if (HideAvailable && s.Net.Contains(ip) && Effective(s, e) == State.Available) continue;
             if (Filter != null && (!s.Net.Contains(ip) || Effective(s, e) != Filter)) continue;
             if (Matches(e))
                 yield return e;

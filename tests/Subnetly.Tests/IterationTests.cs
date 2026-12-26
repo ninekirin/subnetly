@@ -153,3 +153,47 @@ public class GroupingTests
         Assert.Equal(rows.Length, result.Sum(r => r.Entries.Count));
     }
 }
+
+public class ParameterEditingTests
+{
+    [Fact]
+    public void RenamingAndReorderingFieldsPreservesAddressValues()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "fields.subnetly"), true);
+            var subnet = new Subnet(0, "A", "Office", new("10.0.0.0/24"));
+            subnet = subnet with { Id = db.Save(subnet) };
+            db.Define(new("Type", ["Phone", "Laptop"]));
+            db.Define(new("Tag", []));
+            db.Save(subnet, new Entry(subnet.Net.First, State.Assigned, Extra: Entry.Pack(new() { ["Type"] = "Phone" })));
+            db.Change(() => db.UpdateParameters([("Tag", new("Tag", [])), ("Type", new("Device", ["Laptop", "Phone"]))]));
+            Assert.Equal(new[] { "Tag", "Device" }, db.Parameters().Select(p => p.Name));
+            Assert.Equal(new[] { "Laptop", "Phone" }, db.Parameters()[1].Options);
+            Assert.Equal("Phone", db.Entries(subnet).Single().Values()["Device"]);
+            db.Step(false);
+            Assert.Equal("Phone", db.Entries(subnet).Single().Values()["Type"]);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void HideAvailableKeepsGatewayAndFindsOccupiedPages()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "hide.subnetly"), true);
+            var subnet = new Subnet(0, "A", "Office", new("10.0.0.0/16"), "10.0.0.1");
+            subnet = subnet with { Id = db.Save(subnet) };
+            var assigned = new Entry(subnet.Net.Start + 1025, State.Assigned);
+            db.Save(subnet, assigned);
+            using var vm = new Workspace(db) { HideAvailable = true };
+            Assert.Equal(new[] { subnet.Net.Start, subnet.Net.First }, vm.Visible().Select(e => e.Address));
+            Assert.True(vm.FindNext());
+            Assert.Equal(assigned, Assert.Single(vm.Visible()));
+        }
+        finally { dir.Delete(true); }
+    }
+}

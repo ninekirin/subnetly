@@ -183,6 +183,39 @@ public sealed partial class Store : IDisposable
             field.Name, JsonSerializer.Serialize(field.Options.Distinct()));
     }
 
+    public void UpdateParameters(IReadOnlyList<(string? Original, Parameter Field)> fields)
+    {
+        var oldFields = Parameters();
+        var mapping = fields.Where(f => f.Original != null).ToDictionary(f => f.Original!, f => f.Field.Name);
+        if (!oldFields.All(f => mapping.ContainsKey(f.Name)) ||
+            fields.Select(f => f.Field.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != fields.Count)
+            throw new FormatException();
+
+        using var tx = db.BeginTransaction();
+        Execute("DELETE FROM parameters");
+        foreach (var (_, field) in fields) Define(field);
+        if (mapping.Any(pair => pair.Key != pair.Value))
+        {
+            var updates = new List<(long Subnet, long Address, string Values)>();
+            using (var command = Command("SELECT subnet,ip,extra FROM entries WHERE extra<>''"))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var values = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(2))!;
+                    if (!values.Keys.Any(key => mapping.TryGetValue(key, out var target) && key != target)) continue;
+                    var updated = new Dictionary<string, string>();
+                    foreach (var (key, value) in values)
+                        if (!updated.TryAdd(mapping.GetValueOrDefault(key, key), value)) throw new FormatException();
+                    updates.Add((reader.GetInt64(0), reader.GetInt64(1), Entry.Pack(updated)));
+                }
+            }
+            foreach (var (subnet, address, values) in updates)
+                Execute("UPDATE entries SET extra=@p0 WHERE subnet=@p1 AND ip=@p2", values, subnet, address);
+        }
+        tx.Commit();
+    }
+
     public void RenameGroup(string from, string to)
     {
         if (from == to) return;

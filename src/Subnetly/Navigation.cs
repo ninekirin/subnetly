@@ -93,55 +93,6 @@ public partial class MainWindow
         void Render()
         {
             list.Children.Clear();
-            var targets = new List<(Control Row, string Group, long? Id)>();
-            void AddRow(Control content, string folder, long? id)
-            {
-                var row = new DockPanel();
-                var grip = new Border
-                {
-                    Width = 21,
-                    Background = Brushes.Transparent,
-                    Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
-                    Child = new PathIcon { Width = 9, Height = 15, Opacity = .55, Data = Geometry.Parse("M0 0h3v3h-3z M6 0h3v3h-3z M0 6h3v3h-3z M6 6h3v3h-3z M0 12h3v3h-3z M6 12h3v3h-3z") }
-                };
-                ToolTip.SetTip(grip, T("Drag"));
-                Attach(row, grip, Dock.Left);
-                row.Children.Add(content);
-                targets.Add((row, folder, id));
-                list.Children.Add(row);
-                Control? highlighted = null;
-                void Reset() { if (highlighted != null) highlighted.Opacity = 1; highlighted = null; row.Opacity = 1; }
-                grip.PointerPressed += (_, e) => { if (e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) { e.Pointer.Capture(grip); row.Opacity = .45; } };
-                grip.PointerCaptureLost += (_, _) => Reset();
-                grip.PointerMoved += (_, e) =>
-                {
-                    if (e.Pointer.Captured != grip) return;
-                    var y = e.GetPosition(list).Y;
-                    var dest = targets.Where(t => id == null ? t.Id == null : t.Id != null && t.Group == folder).LastOrDefault(t => t.Row.Bounds.Top <= y);
-                    if (highlighted != null) highlighted.Opacity = 1;
-                    highlighted = dest.Row;
-                    if (highlighted != null) highlighted.Opacity = .6;
-                    if (sidebarScroll != null)
-                    {
-                        var pos = e.GetPosition(sidebarScroll).Y;
-                        sidebarScroll.Offset += new Vector(0, pos < 24 ? -18 : pos > sidebarScroll.Bounds.Height - 24 ? 18 : 0);
-                    }
-                };
-                grip.PointerReleased += (_, e) =>
-                {
-                    if (e.Pointer.Captured != grip) return;
-                    var target = targets.FirstOrDefault(t => t.Row == highlighted);
-                    e.Pointer.Capture(null);
-                    if (target.Row == null || target.Row == row) return;
-                    var groups = all.GroupBy(s => s.Folder).Select(g => g.ToList()).ToList();
-                    static void Move<T>(List<T> rows, int from, int to) { var item = rows[from]; rows.RemoveAt(from); rows.Insert(to, item); }
-                    int index = groups.FindIndex(g => g[0].Folder == folder);
-                    if (id == null) Move(groups, index, groups.FindIndex(g => g[0].Folder == target.Group));
-                    else { var items = groups[index]; Move(items, items.FindIndex(s => s.Id == id), items.FindIndex(s => s.Id == target.Id)); }
-                    try { vm.Data.Change(() => vm.Data.Reorder(groups.SelectMany(g => g))); sort = 0; RefreshSelection(); }
-                    catch (Exception ex) { Error(this, ex); }
-                };
-            }
             var groups = all.GroupBy(s => s.Folder);
             foreach (var group in sort == 1 ? groups.OrderBy(g => g.Key).AsEnumerable() : groups)
             {
@@ -149,22 +100,23 @@ public partial class MainWindow
                 if (!matches.Any()) continue;
                 var title = Label(group.Key == "" ? T("Ungrouped") : group.Key, 13, true);
                 var header = new Border { Child = title, Background = Brushes.Transparent, Padding = new(4), ContextMenu = Actions(group.Key, null) };
-                AddRow(header, group.Key, null);
+                list.Children.Add(header);
                 foreach (var s in sort switch { 1 => matches.OrderBy(s => s.Name), 2 => matches.OrderBy(s => s.Net.Start), _ => matches })
                 {
                     var b = Btn("Edit", () => { vm.Select(s); Build(); });
                     b.Content = s.Name == "" ? Label(s.Net.ToString(), 14, true) : Stack(Label(s.Name, 14, true), Label(s.Net.ToString(), 12));
                     b.HorizontalAlignment = HorizontalAlignment.Stretch;
-                    PressFeedback(b);
                     b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
                     b.ContextMenu = Actions(group.Key, s);
-                    AddRow(b, group.Key, s.Id);
+                    list.Children.Add(b);
                 }
             }
         }
         filter.TextChanged += (_, _) => { filterText = Value(filter); Render(); };
         order.SelectionChanged += (_, _) => { if (order.SelectedIndex >= 0) { sort = order.SelectedIndex; Render(); } };
-        var controls = Stack(filter, order);
+        var arrange = Btn("Arrange", Arrange);
+        arrange.IsEnabled = all.Count > 1;
+        var controls = Stack(filter, order, arrange);
         controls.Margin = new(0, 9, 0, 0);
         Attach(side, controls);
         sidebarScroll = new ScrollViewer { Content = list };
@@ -226,27 +178,4 @@ public partial class MainWindow
         return menu;
     }
 
-    void Fields()
-    {
-        var fields = vm.Data.Parameters();
-        var select = new ComboBox { ItemsSource = fields.Select(p => p.Name).Prepend(T("NewField")).ToArray(), SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var panel = Stack(select);
-        var name = Field(panel, "Name");
-        name.Watermark = T("Device");
-        var options = Field(panel, "Options");
-        options.AcceptsReturn = true;
-        options.Height = 200;
-        select.SelectionChanged += (_, _) =>
-        {
-            var p = select.SelectedIndex > 0 ? fields[select.SelectedIndex - 1] : null;
-            name.Text = p?.Name ?? "";
-            name.IsReadOnly = p != null;
-            options.Text = string.Join(Environment.NewLine, p?.Options ?? []);
-        };
-        Form("Fields", panel, () =>
-        {
-            if (select.SelectedIndex == 0 && fields.Any(p => p.Name.Equals(Value(name), StringComparison.OrdinalIgnoreCase))) throw new FormatException();
-            vm.Data.Change(() => vm.Data.Define(new(Value(name), Value(options).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))));
-        });
-    }
 }

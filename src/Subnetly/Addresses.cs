@@ -55,7 +55,9 @@ public partial class MainWindow
         var next = Btn("Next", () => Go(vm.Page + 1));
         var pager = Row(prev, Label(T("Page")), page, Label($"/ {vm.Pages}"), next);
         pager.IsVisible = vm.Pages > 1;
-        var layout = Stack(head, Label(summary), info, toolbar, legend, pager, area);
+        var hide = new CheckBox { Content = T("HideAvailable"), IsChecked = vm.HideAvailable };
+        var layout = Stack(head, Label(summary), info, toolbar, hide, legend, pager, area);
+        if (!string.IsNullOrWhiteSpace(s.Name)) layout.Children.Insert(0, Label(s.Name, 23, true));
         layout.Margin = new(18);
         layout.MinWidth = 570;
         refreshTable = null;
@@ -106,7 +108,6 @@ public partial class MainWindow
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
-                PressFeedback(cell);
                 cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
                 cell.PointerExited += (_, _) => cell.BorderBrush = null;
                 ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
@@ -152,6 +153,22 @@ public partial class MainWindow
         {
             if (filter.SelectedIndex < 0) return;
             vm.Filter = filter.SelectedIndex == 0 ? null : (State)(filter.SelectedIndex - 1);
+            if (vm.Filter == State.Available && hide.IsChecked == true)
+            {
+                hide.IsChecked = false;
+                return;
+            }
+            Render();
+        };
+        hide.IsCheckedChanged += (_, _) =>
+        {
+            vm.HideAvailable = hide.IsChecked == true;
+            if (vm.HideAvailable && vm.Filter == State.Available)
+            {
+                filter.SelectedIndex = 0;
+                return;
+            }
+            inspector.Content = null;
             Render();
         };
         Render();
@@ -186,12 +203,32 @@ public partial class MainWindow
         catch (Exception ex) { Error(this, ex); }
     }
 
+    double inspectorWidth = 300;
+
     void Inspect(Subnet s, Entry e, bool focus)
     {
         saveEditor = null;
         var panel = Stack(Label(e.IP, 19, true), Row(Btn("Copy", () => Copy(e)), Btn("Close", () => inspector.Content = null)), Label(T(Kind(s, e))));
-        panel.Width = 220;
-        inspector.Content = Box(new ScrollViewer { Content = panel });
+        var frame = new DockPanel { Width = Math.Clamp(inspectorWidth, 255, Math.Max(255, Bounds.Width * .55)) };
+        var grip = new Border { Width = 7, Background = Line, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
+        ToolTip.SetTip(grip, T("ResizeEditor"));
+        double startX = 0, startWidth = 0;
+        grip.PointerPressed += (_, args) =>
+        {
+            if (!args.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
+            startX = args.GetPosition(this).X;
+            startWidth = frame.Width;
+            args.Pointer.Capture(grip);
+        };
+        grip.PointerMoved += (_, args) =>
+        {
+            if (args.Pointer.Captured != grip) return;
+            frame.Width = inspectorWidth = Math.Clamp(startWidth + startX - args.GetPosition(this).X, 255, Math.Max(255, Bounds.Width * .55));
+        };
+        grip.PointerReleased += (_, args) => { if (args.Pointer.Captured == grip) args.Pointer.Capture(null); };
+        Attach(frame, grip, Dock.Left);
+        frame.Children.Add(Box(new ScrollViewer { Content = panel }));
+        inspector.Content = frame;
         if (!s.Net.Contains(e.Address)) return;
         var host = Field(panel, "Host", e.Host);
         var mac = Field(panel, "Mac", e.Mac);

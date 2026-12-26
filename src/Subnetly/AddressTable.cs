@@ -27,8 +27,9 @@ public partial class MainWindow
         }
     }
 
-    readonly Dictionary<int, double> widths = [];
-    int frozen = 1;
+    readonly Dictionary<string, double> widths = [];
+    readonly HashSet<string> pinned = ["standard:IP"];
+    static readonly string[] standardColumns = ["IP", "Host", "Mac", "Status", "Port", "Description"];
     Action<long>? refreshTable;
 
     Control BuildTable(Subnet subnet)
@@ -47,23 +48,42 @@ public partial class MainWindow
             HorizontalGridLinesBrush = Line,
             VerticalGridLinesBrush = Line
         };
-        for (int i = 0; i < titles.Length; i++)
+        string[] keys = [.. standardColumns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
+        var columnsByKey = new Dictionary<string, DataGridColumn>();
+        foreach (int i in Enumerable.Range(0, titles.Length).OrderByDescending(i => pinned.Contains(keys[i])))
         {
-            var index = i;
+            var key = keys[i];
+            var header = new TextBlock { Text = titles[i] };
+            var pin = new MenuItem { Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn") };
+            var menu = new ContextMenu();
+            menu.Items.Add(pin);
+            header.AttachedToVisualTree += (_, _) =>
+            {
+                var columnHeader = header.FindAncestorOfType<DataGridColumnHeader>();
+                if (columnHeader != null) columnHeader.ContextMenu = menu;
+            };
+            pin.Click += (_, _) =>
+            {
+                if (!pinned.Remove(key)) pinned.Add(key);
+                table.FrozenColumnCount = 0;
+                var ordered = keys.OrderByDescending(pinned.Contains).Select(k => columnsByKey[k]).ToArray();
+                for (int columnIndex = 0; columnIndex < ordered.Length; columnIndex++) ordered[columnIndex].DisplayIndex = columnIndex;
+                table.FrozenColumnCount = keys.Count(pinned.Contains);
+                pin.Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn");
+            };
             var col = new DataGridTextColumn
             {
-                Header = titles[i],
+                Header = header,
                 MinWidth = 65,
-                Width = new DataGridLength(widths.GetValueOrDefault(i, i == 5 ? 240 : 158)),
+                Width = new DataGridLength(widths.GetValueOrDefault(key, i == 5 ? 240 : 158)),
                 Binding = new Binding($"Cells[{i}]") { Mode = BindingMode.OneWay },
                 CanUserSort = false
             };
-            col.PropertyChanged += (_, e) => { if (e.Property.Name == "Width" && col.Width.Value >= 65) widths[index] = col.Width.Value; };
+            col.PropertyChanged += (_, e) => { if (e.Property.Name == "Width" && col.Width.Value >= 65) widths[key] = col.Width.Value; };
+            columnsByKey.Add(key, col);
             table.Columns.Add(col);
         }
-        table.FrozenColumnCount = Math.Min(frozen, titles.Length);
-        var pin = new ComboBox { ItemsSource = Enumerable.Range(0, titles.Length + 1).ToArray(), SelectedIndex = table.FrozenColumnCount, Width = 72 };
-        pin.SelectionChanged += (_, _) => { if (pin.SelectedIndex >= 0) table.FrozenColumnCount = frozen = pin.SelectedIndex; };
+        table.FrozenColumnCount = keys.Count(pinned.Contains);
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 1, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
@@ -129,7 +149,7 @@ public partial class MainWindow
             UpdateSelection();
         };
         var controls = new WrapPanel();
-        controls.Children.Add(Row(Label(T("Freeze")), pin, column, query));
+        controls.Children.Add(Row(column, query));
         batch.Margin = new Thickness(8, 0, 0, 0);
         controls.Children.Add(batch);
         var panel = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };

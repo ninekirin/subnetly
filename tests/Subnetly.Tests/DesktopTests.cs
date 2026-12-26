@@ -56,6 +56,16 @@ public class DesktopTests
             var point = cell.TranslatePoint(new Point(10, 10), window)!.Value;
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            window.UpdateLayout();
+            var splitter = Controls<Border>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("ResizeEditor")));
+            var editor = Assert.IsType<DockPanel>(splitter.Parent);
+            double originalWidth = editor.Width;
+            var splitterPoint = splitter.TranslatePoint(new Point(3, 20), window)!.Value;
+            var targetPoint = new Point(splitterPoint.X - 70, splitterPoint.Y);
+            window.MouseDown(splitterPoint, MouseButton.Left);
+            window.MouseMove(targetPoint, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(targetPoint, MouseButton.Left);
+            Assert.Equal(originalWidth + 70, editor.Width, 1);
             Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
             Press(PhysicalKey.S);
             Assert.True(arrows[0].IsEnabled);
@@ -71,6 +81,14 @@ public class DesktopTests
             var table = Controls<DataGrid>().Single();
             Assert.Equal(1, table.FrozenColumnCount);
             Assert.True(table.CanUserResizeColumns);
+            var hostColumn = table.Columns[1];
+            var hostHeader = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
+                .Single(h => ReferenceEquals(h.Content, hostColumn.Header));
+            var pin = Assert.IsType<MenuItem>(Assert.IsType<ContextMenu>(hostHeader.ContextMenu).Items[0]);
+            pin.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(2, table.FrozenColumnCount);
+            pin.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal(1, table.FrozenColumnCount);
             var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
             Assert.Equal(256, rows.Length);
             var filter = Controls<TextBox>().Single(b => b.Watermark == Texts.T("Column"));
@@ -113,33 +131,26 @@ public class DesktopTests
 public class DragTests
 {
     [AvaloniaFact]
-    public void DragHandlesPersistSiblingAndGroupOrder()
+    public void OrderChangesVisiblyBeforePointerRelease()
     {
-        var dir = Directory.CreateTempSubdirectory();
+        var items = new List<string> { "A", "B", "C" };
+        var list = MainWindow.ReorderList(items, name => new TextBlock { Text = name });
+        var window = new Window { Width = 400, Height = 350, Content = list };
+        window.Show();
         try
         {
-            using var db = new Store(Path.Combine(dir.FullName, "drag.subnetly"), true);
-            foreach (var (name, group) in new[] { ("1", "A"), ("2", "A"), ("3", "B") })
-                db.Save(new(0, group, name, new($"10.0.0.{name}/32")));
-            using var vm = new Workspace(db);
-            var window = new MainWindow(vm);
-            window.Show();
-            void Drag(int from, int to)
-            {
-                window.UpdateLayout();
-                var handles = window.GetLogicalDescendants().OfType<Border>().Where(b => Equals(ToolTip.GetTip(b), Texts.T("Drag"))).ToList();
-                Point At(int i) => handles[i].TranslatePoint(new Point(8, 10), window)!.Value;
-                var target = At(to);
-                window.MouseDown(At(from), MouseButton.Left);
-                window.MouseMove(target, RawInputModifiers.LeftMouseButton);
-                window.MouseUp(target, MouseButton.Left);
-            }
-            Drag(1, 2);
-            Assert.Equal("2", db.Subnets()[0].Name);
-            Drag(0, 3);
-            Assert.Equal("B", db.Subnets()[0].Folder);
-            window.Close();
+            window.UpdateLayout();
+            var handles = window.GetLogicalDescendants().OfType<Border>()
+                .Where(b => Equals(ToolTip.GetTip(b), Texts.T("Drag"))).ToList();
+            Point At(int i) => handles[i].TranslatePoint(new Point(8, 10), window)!.Value;
+            var target = At(1);
+            window.MouseDown(At(0), MouseButton.Left);
+            window.MouseMove(target, RawInputModifiers.LeftMouseButton);
+            Assert.Equal(new[] { "B", "A", "C" }, items);
+            window.UpdateLayout();
+            Assert.True(At(1).Y < At(0).Y);
+            window.MouseUp(target, MouseButton.Left);
         }
-        finally { dir.Delete(true); }
+        finally { window.Close(); }
     }
 }
