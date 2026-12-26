@@ -339,3 +339,21 @@ public class RouteTests
         await Assert.ThrowsAsync<FormatException>(() => RoutedNetworks.Check(new("0.0.0.0/0"), default));
     }
 }
+
+public class MacVendorTests
+{
+    [Theory]
+    [InlineData("0000.0cab.cdef", "Cisco Systems, Inc")]
+    [InlineData("c8:5c:e2:70:00:01", "SYNERGY SYSTEMS AND SOLUTIONS")]
+    [InlineData("8C1F64AFA123", "DATA ELECTRONIC DEVICES, INC")]
+    [InlineData("40D8550D7001", "Avant Technologies")]
+    public void RegisteredPrefixes(string mac, string expected) => Assert.Equal(expected, MacVendor.Lookup(mac));
+
+    [Fact]
+    public void LocalAndGroupAddressesHaveNoVendor()
+    {
+        Assert.Equal(Texts.T("LocalMac"), MacVendor.Lookup("02:00:0C:00:00:01"));
+        Assert.Equal(Texts.T("SpecialMac"), MacVendor.Lookup("FFFFFFFFFFFF"));
+        Assert.Equal(Texts.T("InvalidMac"), MacVendor.Lookup("bad"));
+    }
+}

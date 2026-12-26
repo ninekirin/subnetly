@@ -156,7 +156,7 @@ public partial class MainWindow
                 };
                 cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
                 cell.PointerExited += (_, _) => cell.BorderBrush = selectedCell == cell ? Accent : null;
-                ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
+                ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, MacVendor.Lookup(entry.Mac), entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
                 bool editable = n.Contains(entry.Address);
                 cell.Click += (_, _) =>
                 {
@@ -338,6 +338,7 @@ public partial class MainWindow
         inspector.Content = frame;
         if (!s.Net.Contains(e.Address)) return;
         var mac = Field(panel, "Mac", e.Mac);
+        ShowVendor(panel, mac);
         var host = Field(panel, "Host", e.Host);
         mac.LostFocus += (_, _) => mac.Text = MacAddress.Normalize(Value(mac));
         var port = Field(panel, "Port", e.Port);

@@ -123,6 +123,32 @@ public partial class MainWindow
         _ = d.ShowDialog(this);
     }
 
+    static void ShowVendor(StackPanel panel, TextBox mac)
+    {
+        var result = new SelectableTextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 13 };
+        void Update()
+        {
+            var vendor = MacVendor.Lookup(Value(mac));
+            result.IsVisible = vendor.Length > 0;
+            result.Text = $"{T("Vendor")}  {vendor}";
+        }
+        panel.Children.Add(result);
+        mac.TextChanged += (_, _) => Update();
+        Update();
+    }
+
+    void VendorLookup()
+    {
+        var body = Stack();
+        var mac = Field(body, "Mac");
+        ShowVendor(body, mac);
+        body.Children.Add(Label(T("VendorSource"), 12));
+        var dialog = Dialog("LookupVendor", body);
+        dialog.Opened += (_, _) => mac.Focus();
+        body.Children.Add(Btn("Close", dialog.Close));
+        _ = dialog.ShowDialog(this);
+    }
+
     void Calculator()
     {
         var body = Stack();

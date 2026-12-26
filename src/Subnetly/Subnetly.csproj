@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources/strings.txt" />
+    <EmbeddedResource Include="Resources/vendors.tsv.gz" />
     <EmbeddedResource Include="Assets/Subnetly.icns" />
     <EmbeddedResource Include="Assets/Window.png" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
