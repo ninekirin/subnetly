@@ -125,7 +125,10 @@ public partial class MainWindow
         table.FrozenColumnCount = keys.Count(pinned.Contains);
         var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
         fitCurrentColumns = FitColumns;
-        table.SizeChanged += (_, _) => FitColumns();
+        table.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged) FitColumns();
+        };
         EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]], col =>
         {
             widths[keys[indices[col]]] = col.Width.Value;

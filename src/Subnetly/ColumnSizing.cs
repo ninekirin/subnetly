@@ -8,14 +8,15 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    // Allocate readable minima first. A narrower window never changes the stored preferences.
+    // Reserve manual widths before distributing space to automatic columns.
     internal static double[] FitWidths(string[] keys, Dictionary<string, double> manual, double viewport)
     {
         const double minimum = 65;
         double[] preferred = [136, 168, 104, 90, 104, 130];
         double[] weights = [1, 1, 2, 1, 1.5, 3.5];
-        var sizes = Enumerable.Repeat(minimum, keys.Length).ToArray();
-        var remaining = Math.Floor(viewport) - sizes.Sum();
+        var sizes = keys.Select(key => manual.TryGetValue(key, out var width)
+            ? Math.Clamp(width, minimum, 10000) : minimum).ToArray();
+        var remaining = Math.Floor(viewport - sizes.Sum());
         if (remaining <= 0) return sizes;
 
         void Allocate(Func<int, double> request)
@@ -38,9 +39,8 @@ public partial class MainWindow
         Allocate(i =>
         {
             var ideal = i < preferred.Length ? preferred[i] : 100;
-            return Math.Max(0, Math.Min(manual.GetValueOrDefault(keys[i], ideal), ideal) - minimum);
+            return manual.ContainsKey(keys[i]) ? 0 : ideal - minimum;
         });
-        Allocate(i => Math.Max(0, Math.Clamp(manual.GetValueOrDefault(keys[i]), minimum, 10000) - sizes[i]));
         Allocate(i => manual.ContainsKey(keys[i]) ? 0 : remaining * (i < weights.Length ? weights[i] : 2));
         return sizes;
     }
@@ -103,7 +103,7 @@ public partial class MainWindow
         {
             if (moving != null && e.Pointer.Captured == table)
             {
-                moving.Width = new DataGridLength(Math.Max(moving.MinWidth, width + e.GetPosition(null).X - origin));
+                moving.Width = new DataGridLength(Math.Clamp(width + e.GetPosition(null).X - origin, moving.MinWidth, 10000));
                 e.Handled = true;
             }
             table.Cursor = moving != null || Divider(e) != null ? resize : null;

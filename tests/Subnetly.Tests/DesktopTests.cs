@@ -17,7 +17,7 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [Fact]
-    public void ColumnWidthsShrinkTemporarilyAndRestoreAtFullSize()
+    public void AutomaticColumnsYieldSpaceToManualWidths()
     {
         string[] keys = ["ip", "mac", "host", "status", "port", "description"];
         var widths = new Dictionary<string, double> { ["host"] = 228 };
@@ -26,8 +26,16 @@ public class DesktopTests
             var sizes = MainWindow.FitWidths(keys, widths, viewport);
             Assert.Equal(viewport, sizes.Sum());
             Assert.All(sizes, width => Assert.True(width >= 65));
-            if (viewport >= 918) Assert.Equal(228, sizes[2]);
+            Assert.Equal(228, sizes[2]);
         }
+    }
+
+    [Fact]
+    public void ManualWidthsSurviveWhenScrollingIsNecessary()
+    {
+        var sizes = MainWindow.FitWidths(["ip", "host", "description"],
+            new() { ["ip"] = 160, ["description"] = 300 }, 400);
+        Assert.Equal(new double[] { 160, 65, 300 }, sizes);
     }
 
     [AvaloniaFact]
@@ -85,14 +93,14 @@ public class DesktopTests
                 var col = table.Columns[2];
                 var header = table.GetVisualDescendants().OfType<DataGridColumnHeader>().Single(h => ReferenceEquals(h.Content, col.Header));
                 var edge = header.TranslatePoint(new Point(header.Bounds.Width - 6, 10), window)!.Value;
-                var end = new Point(edge.X + 33, edge.Y);
+                var end = new Point(edge.X + 250, edge.Y);
                 var width = col.ActualWidth;
                 window.MouseDown(edge, MouseButton.Left);
                 window.MouseMove(end, RawInputModifiers.LeftMouseButton);
                 window.MouseUp(end, MouseButton.Left);
                 window.UpdateLayout();
-                Assert.Equal(width + 33, col.ActualWidth, 1);
-                Assert.Equal(width + 33, db.View.Widths["standard:Host"], 1);
+                Assert.Equal(width + 250, col.ActualWidth, 1);
+                Assert.Equal(width + 250, db.View.Widths["standard:Host"], 1);
                 ((MenuItem)header.ContextMenu!.Items[0]!).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
                 window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, Texts.T("HideAvailable"))).IsChecked = true;
             }
