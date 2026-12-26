@@ -153,3 +153,5 @@ SpecialMac|Group or unspecified address|组地址或未指定地址|群組或未
 UnknownVendor|No matching registration|未找到匹配的注册记录|找不到相符的註冊記錄|找不到相符的註冊紀錄
 PrivateVendor|Registration withheld|注册信息未公开|註冊資料未公開|註冊資料未公開
 VendorSource|Offline lookup using IEEE public registrations|使用 IEEE 公开注册信息离线查询|使用 IEEE 公開註冊資料離線查詢|使用 IEEE 公開註冊資料離線查詢
+FileFormat|Current file format version|当前文件格式版本|目前檔案格式版本|目前檔案格式版本
+ResetWidths|Reset all column widths|恢复全部自动列宽|還原所有自動欄寬|還原所有自動欄寬

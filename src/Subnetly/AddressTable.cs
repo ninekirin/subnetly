@@ -33,6 +33,7 @@ public partial class MainWindow
         catch (Exception ex) { Error(this, ex); }
     }
     static readonly string[] standardColumns = ["IP", "Mac", "Host", "Status", "Port", "Description"];
+    Action? fitCurrentColumns;
     Action<long>? refreshTable;
 
     Control BuildTable(Subnet subnet, ContentControl columnFilters)
@@ -111,12 +112,14 @@ public partial class MainWindow
         }
         table.FrozenColumnCount = keys.Count(pinned.Contains);
         var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
+        fitCurrentColumns = FitColumns;
         table.SizeChanged += (_, _) => FitColumns();
         EnableSizing(table, (row, col) => ((AddressRow)row).Cells[indices[col]], col =>
         {
             widths[keys[indices[col]]] = col.Width.Value;
             FitColumns();
             SaveViewPreferences();
+            RefreshNativeCommands();
         });
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 2, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };

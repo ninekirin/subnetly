@@ -97,7 +97,8 @@ public class DesktopTests
                 window.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, Texts.T("HideAvailable"))).IsChecked = true;
             }
             finally { window.Close(); }
-            var reopened = new MainWindow(new Workspace(new Store(path)));
+            var workspace = new Workspace(new Store(path));
+            var reopened = new MainWindow(workspace);
             reopened.Show();
             try
             {
@@ -105,6 +106,11 @@ public class DesktopTests
                 var table = reopened.GetLogicalDescendants().OfType<DataGrid>().Single();
                 Assert.Equal(2, table.FrozenColumnCount);
                 Assert.Equal(db.View.Widths["standard:Host"], table.Columns.Single(c => ((TextBlock)c.Header).Text == Texts.T("Host")).ActualWidth, 1);
+                var edit = reopened.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, Texts.T("Edit")));
+                var reset = Assert.IsType<MenuFlyout>(edit.Flyout).Items.OfType<MenuItem>().Single(m => Equals(m.Header, Texts.T("ResetWidths")));
+                reset.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Assert.Empty(workspace.Data.View.Widths);
+                Assert.Equal(2, table.FrozenColumnCount);
                 Assert.True(reopened.GetLogicalDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, Texts.T("HideAvailable"))).IsChecked);
             }
             finally { reopened.Close(); }

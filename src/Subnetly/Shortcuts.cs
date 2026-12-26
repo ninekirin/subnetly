@@ -31,7 +31,7 @@ public partial class MainWindow
         ["Discover"] = new(Key.D, Mod | KeyModifiers.Shift),
         ["Settings"] = new(Key.OemComma, Mod)
     };
-    static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "GlobalFind", "Grid", "Table"];
+    static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "GlobalFind", "Grid", "Table", "ResetWidths"];
     static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "Fields", "Settings", "About"];
     Action? saveEditor;
 
@@ -63,6 +63,7 @@ public partial class MainWindow
 
     bool Enabled(string key) => key switch
     {
+        "ResetWidths" => vm.IsOpen && vm.Data.View.Widths.Count > 0,
         "GlobalFind" or "Backup" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
         "Save" => inspector.Content != null && saveEditor != null,
         "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
@@ -87,6 +88,12 @@ public partial class MainWindow
             case "CloseFile": vm.CloseFile(); Build(); break;
             case "Add": SubnetForm(null); break;
             case "Save": saveEditor?.Invoke(); break;
+            case "ResetWidths":
+                vm.Data.View.Widths.Clear();
+                fitCurrentColumns?.Invoke();
+                SaveViewPreferences();
+                RefreshNativeCommands();
+                break;
             case "GlobalFind": GlobalFind(); break;
             case "Search": search?.Focus(); search?.SelectAll(); break;
             case "Grid": case "Table": vm.Table = key == "Table"; ShowAddresses(); break;

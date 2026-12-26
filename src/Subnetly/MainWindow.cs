@@ -114,6 +114,7 @@ public partial class MainWindow : Window
         SetMenus();
         Content = null;
         matrixScroll = null;
+        fitCurrentColumns = null;
         inspector = new(); center = new(); footer = Label("");
         search = null;
         saveEditor = null;

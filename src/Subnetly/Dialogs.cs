@@ -118,6 +118,7 @@ public partial class MainWindow
     void About()
     {
         var body = Stack(Label($"Subnetly   {typeof(App).Assembly.GetName().Version!.ToString(3)}", 22, true), Label(T("Tag")), Label(T("Brand")));
+        if (vm.IsOpen) body.Children.Add(Label($"{T("FileFormat")}  {vm.Data.FileFormat}"));
         var d = Dialog("About", body);
         body.Children.Add(Btn("Close", d.Close));
         _ = d.ShowDialog(this);

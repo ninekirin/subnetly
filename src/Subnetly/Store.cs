@@ -39,6 +39,7 @@ public sealed partial class Store : IDisposable
     internal void SaveView() => Execute("INSERT OR REPLACE INTO view_settings VALUES(1,@p0)", JsonSerializer.Serialize(View));
 
     public const int FormatVersion = 2;
+    public long FileFormat => Scalar("PRAGMA user_version");
 
     public Store(string path, bool create = false) : this(path, create, false, false) { }
 
@@ -68,7 +69,7 @@ public sealed partial class Store : IDisposable
                     PRAGMA application_id=1397637716;
                     """);
             if (Scalar("PRAGMA application_id") != 1397637716) throw new InvalidDataException();
-            var version = Scalar("PRAGMA user_version");
+            var version = FileFormat;
             if (version != FormatVersion)
             {
                 if (version is < 0 or > FormatVersion || (!create && !upgrade))

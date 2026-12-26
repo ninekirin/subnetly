@@ -94,6 +94,7 @@ public partial class MainWindow
         layout.Margin = new(18, 14, 18, 0);
         layout.Spacing = 10;
         refreshTable = null;
+        fitCurrentColumns = null;
         matrixScroll = null;
         var panel = new DockPanel();
         var header = new ScrollViewer { Content = layout };
