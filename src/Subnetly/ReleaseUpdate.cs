@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -66,7 +67,13 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
             var entry = mac ? "Subnetly.app" : OperatingSystem.IsWindows() ? "Subnetly.exe" : "Subnetly";
             await Task.Run(() =>
             {
-                ZipFile.ExtractToDirectory(archive, extracted);
+                if (mac)
+                {
+                    // Managed assemblies in Contents/MacOS carry signatures in extended attributes.
+                    RunTool("/usr/bin/ditto", "-x", "-k", archive, extracted);
+                    RunTool("/usr/bin/codesign", "--verify", "--deep", "--strict", Path.Combine(extracted, entry));
+                }
+                else ZipFile.ExtractToDirectory(archive, extracted);
                 var bin = mac ? Path.Combine(extracted, entry, "Contents", "MacOS") : extracted;
                 var assembly = AssemblyName.GetAssemblyName(Path.Combine(bin, "Subnetly.dll"));
                 if (assembly.Name != "Subnetly" || assembly.Version?.ToString(3) != Version.ToString() ||
@@ -83,6 +90,15 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
             return Path.Combine(target, entry);
         }
         finally { stage.Delete(true); }
+    }
+
+    static void RunTool(string path, params string[] arguments)
+    {
+        var info = new ProcessStartInfo(path) { UseShellExecute = false };
+        foreach (var arg in arguments) info.ArgumentList.Add(arg);
+        using var process = Process.Start(info) ?? throw new IOException();
+        process.WaitForExit();
+        if (process.ExitCode != 0) throw new InvalidDataException();
     }
 
     internal async Task CopyVerified(Stream input, Stream output, CancellationToken token)
