@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Subnetly;
 
-// Parse into a preview first. The selected database is never mutated by an Excel import.
+// Parse into a preview first. Build the entire database before touching an existing destination.
 public sealed class WorkbookImport
 {
     public sealed record Block(Subnet Subnet, List<Entry> Entries);
@@ -249,7 +249,15 @@ public sealed class WorkbookImport
         return new($"{Network.Ip(address)}/32");
     }
 
-    public void Create(string destination)
+    internal static string Destination(string path)
+    {
+        const string extension = ".subnetly";
+        while (path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            path = path[..^extension.Length];
+        return path + extension;
+    }
+
+    public void Create(string destination, bool replace = false)
     {
         var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -263,7 +271,13 @@ public sealed class WorkbookImport
                     db.Import(s with { Id = db.Save(s) }, block.Entries);
                 }
             }
-            File.Move(temp, destination);
+            if (replace && File.Exists(destination) && new FileInfo(destination).Length > 0)
+            {
+                using var source = new Store(temp);
+                using var target = new Store(destination);
+                source.CopyTo(target);
+            }
+            else File.Move(temp, destination, replace);
         }
         finally { File.Delete(temp); }
     }

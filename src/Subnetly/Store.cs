@@ -161,10 +161,12 @@ public sealed partial class Store : IDisposable
         finally { File.Delete(temp); }
     }
 
+    internal void CopyTo(Store target) => db.BackupDatabase(target.db);
+
     public void Backup(string path)
     {
         using var target = new Store(path, true);
-        db.BackupDatabase(target.db);
+        CopyTo(target);
     }
     public List<Parameter> Parameters()
     {

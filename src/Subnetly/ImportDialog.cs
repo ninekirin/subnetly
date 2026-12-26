@@ -1,3 +1,4 @@
+using Avalonia.Data;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using static Subnetly.Texts;
@@ -26,7 +27,7 @@ public partial class MainWindow
         body.Children.Add(naming);
         var summary = Stack();
         body.Children.Add(summary);
-        var dialog = Dialog("ReadExcel", body, 510);
+        var dialog = Dialog("ReadExcel", body, 660);
         var save = Btn("ImportNew", () => dialog.Close(true), true);
         save.IsEnabled = false;
         body.Children.Add(Row(Btn("Cancel", () => dialog.Close(false)), save));
@@ -59,10 +60,7 @@ public partial class MainWindow
                 summary.Children.Clear();
                 summary.Children.Add(Label($"{T("Subnets")}   {result.Blocks.Count()}      {T("Records")}   {result.Count}      {T("Fields")}   {result.Fields.Count()}"));
                 summary.Children.Add(Label($"{T("Duplicates")}   {result.Duplicates}      {T("Skipped")}   {result.Skipped}"));
-                var preview = Stack();
-                foreach (var block in result.Blocks.Take(300))
-                    preview.Children.Add(Label($"{block.Subnet.Folder}   {block.Subnet.Name}   {block.Subnet.Net}   ·   {block.Entries.Count}"));
-                summary.Children.Add(new ScrollViewer { Content = preview, MaxHeight = 230 });
+                summary.Children.Add(PreviewTable(result));
                 save.IsEnabled = true;
             }
             catch
@@ -81,18 +79,55 @@ public partial class MainWindow
         {
             Title = T("ImportNew"),
             DefaultExtension = "subnetly",
-            SuggestedFileName = Path.GetFileNameWithoutExtension(input) + ".subnetly",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(input),
             FileTypeChoices = [new FilePickerFileType("Subnetly") { Patterns = ["*.subnetly"] }]
         });
-        if (file?.TryGetLocalPath() is not string path) return;
+        if (file?.TryGetLocalPath() is not string selected) return;
+        var path = WorkbookImport.Destination(selected);
+        var replace = File.Exists(path);
+        if (replace && path != selected)
+        {
+            var confirm = Stack(Label(T("ReplaceAsk")), Label(Path.GetFileName(path), 14, true));
+            var prompt = Dialog("ReadExcel", confirm);
+            confirm.Children.Add(Row(Btn("Cancel", () => prompt.Close(false)), Btn("Replace", () => prompt.Close(true), true)));
+            if (!await prompt.ShowDialog<bool>(this)) return;
+        }
         IsEnabled = false;
         try
         {
-            await Task.Run(() => plan.Create(path));
+            await Task.Run(() => plan.Create(path, replace));
             vm.Open(new(path));
             filterText = "";
             Build();
         }
         finally { IsEnabled = true; }
+    }
+
+    internal static DataGrid PreviewTable(WorkbookImport plan)
+    {
+        var table = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            IsReadOnly = true,
+            CanUserResizeColumns = true,
+            Height = 250,
+            RowHeight = 34,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            HorizontalGridLinesBrush = Line,
+            ItemsSource = plan.Blocks.ToList()
+        };
+        void Add(string title, string property, double width) => table.Columns.Add(new DataGridTextColumn
+        {
+            Header = T(title),
+            Binding = new Binding(property),
+            Width = new DataGridLength(width),
+            MinWidth = 65,
+            CanUserSort = false
+        });
+        Add("Group", "Subnet.Folder", 150);
+        Add("Name", "Subnet.Name", 185);
+        Add("Cidr", "Subnet.Net", 165);
+        Add("Records", "Entries.Count", 90);
+        return table;
     }
 }

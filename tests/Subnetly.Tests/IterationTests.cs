@@ -79,7 +79,14 @@ public class RoundTripTests
             AddressExport.Save(file, db);
             var plan = WorkbookImport.Read(file);
             plan.Create(file + ".subnetly");
-            using var copy = new Store(file + ".subnetly");
+            var path = file + ".subnetly";
+            Assert.Equal(path, WorkbookImport.Destination(path + ".subnetly"));
+            Assert.Equal(path, WorkbookImport.Destination(file));
+            using var copy = new Store(path);
+            copy.RenameGroup("A", "Old");
+            Assert.Throws<IOException>(() => plan.Create(path));
+            Assert.Equal("Old", copy.Subnets()[0].Folder);
+            plan.Create(path, replace: true);
             Assert.Equal(new[] { "A", "B" }, copy.Subnets().Select(n => n.Folder));
             Assert.Equal("7", copy.Subnets()[0].Vlan);
             Assert.Equal(db.Entries(s).Single(), copy.Entries(copy.Subnets()[0]).Single());
