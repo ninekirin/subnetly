@@ -186,3 +186,8 @@ IgnoreSuffix|Ignore trailing numbers like (1) or （2） when grouping|合并时
 AllColumns|Select all|全选|全選|全選
 OnlyIp|Keep IP only|仅保留 IP|只保留 IP|只保留 IP
 FullHint|Duplicate sheet names are numbered. Address columns use the first nonblank value in each subnet.|同名工作表会自动编号。地址列取每个子网的首个非空值。|同名工作表會自動編號。位址欄採用每個子網的首個非空值。|同名工作表會自動編號。位址欄採用每個子網路的第一個非空值。
+SystemProxy|System proxy (auto-detect)|系统代理（自动检测）|系統代理（自動偵測）|系統代理伺服器（自動偵測）
+DirectConnection|Direct connection|直接连接|直接連線|直接連線
+Checking|Checking GitHub for updates…|正在检查 GitHub 更新…|正在檢查 GitHub 更新…|正在檢查 GitHub 更新…
+RetryCheck|Check again|重新检查|重新檢查|重新檢查
+UpdateConnection|Connection|连接方式|連線方式|連線方式

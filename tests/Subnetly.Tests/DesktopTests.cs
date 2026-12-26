@@ -17,6 +17,39 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public async Task UpdateDialogOpensBeforeResponseAndCancelsSlowProxyRequest()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "updates.subnetly"), true);
+            var vm = new Workspace(db);
+            var window = new MainWindow(vm);
+            window.Show();
+            var slow = new TaskCompletionSource<ReleaseUpdate?>();
+            CancellationToken first = default;
+            var result = window.ShowUpdate(null, (proxy, token) =>
+            {
+                if (!proxy) return Task.FromResult<ReleaseUpdate?>(null);
+                first = token;
+                return slow.Task;
+            });
+            var dialog = window.OwnedWindows.Single();
+            var controls = dialog.GetLogicalDescendants();
+            Assert.Contains(controls.OfType<TextBlock>(), t => t.Text == Texts.T("Checking"));
+            controls.OfType<ComboBox>().Single().SelectedIndex = 1;
+            Assert.True(first.IsCancellationRequested);
+            Assert.False(vm.Options.UseSystemProxy);
+            slow.SetResult(null);
+            Assert.Contains(controls.OfType<TextBlock>(), t => t.Text == Texts.T("LatestInstalled"));
+            dialog.Close();
+            await result;
+            window.Close();
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public async Task SelectExcelReportColumnsAndGroupByCustomField()
     {
         var dir = Directory.CreateTempSubdirectory();

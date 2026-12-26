@@ -12,7 +12,10 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
     const string Repository = "ninekirin/subnetly";
     internal const string ReleasePage = $"https://github.com/{Repository}/releases/latest";
     internal static readonly Version Current = Version.Parse(typeof(App).Assembly.GetName().Version!.ToString(3));
-    static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(10) };
+    static HttpClient Connect(bool useSystemProxy) => new(new HttpClientHandler { UseProxy = useSystemProxy })
+    {
+        Timeout = TimeSpan.FromMinutes(10)
+    };
 
     internal static ReleaseUpdate? Parse(JsonElement release, string rid, Version current)
     {
@@ -37,25 +40,28 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
         throw new InvalidDataException();
     }
 
-    internal static async Task<ReleaseUpdate?> Latest(CancellationToken token)
+    internal static Task<ReleaseUpdate?> Latest(bool useSystemProxy, CancellationToken token) =>
+        Task.Run(async () =>
     {
+        using var client = Connect(useSystemProxy);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Repository}/releases/latest");
         request.Headers.UserAgent.ParseAdd($"Subnetly/{Current}");
-        using var response = await Client.SendAsync(request, token);
+        using var response = await client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(token));
         var os = OperatingSystem.IsMacOS() ? "osx" : OperatingSystem.IsWindows() ? "win" : "linux";
         var arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         return Parse(json.RootElement, $"{os}-{arch}", Current);
-    }
+    }, token);
 
-    internal async Task<string> Install(string folder, CancellationToken token)
+    internal async Task<string> Install(string folder, bool useSystemProxy, CancellationToken token)
     {
         var stage = Directory.CreateDirectory(Path.Combine(folder, $".subnetly-{Guid.NewGuid():N}"));
         try
         {
             var archive = Path.Combine(stage.FullName, "update.zip");
-            using var response = await Client.GetAsync(Download, HttpCompletionOption.ResponseHeadersRead, token);
+            using var client = Connect(useSystemProxy);
+            using var response = await client.GetAsync(Download, HttpCompletionOption.ResponseHeadersRead, token);
             response.EnsureSuccessStatusCode();
             await using (var input = await response.Content.ReadAsStreamAsync(token))
             await using (var output = File.Create(archive))

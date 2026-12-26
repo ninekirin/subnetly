@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Subnetly;
 
-public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false, bool AutoCheck = true, DateTimeOffset CheckedAt = default)
+public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false, bool AutoCheck = true, DateTimeOffset CheckedAt = default, bool UseSystemProxy = true)
 {
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Subnetly");
     static string Config => Path.Combine(Home, "settings.json");
@@ -66,6 +66,7 @@ public partial class Workspace : ObservableObject, IDisposable
 
     public Workspace()
     {
+        persistSettings = true;
         Options = Preferences.Load();
         Texts.Language = Options.Language;
     }
@@ -90,10 +91,17 @@ public partial class Workspace : ObservableObject, IDisposable
         Options.Save();
     }
 
+    internal void SetUpdateProxy(bool enabled)
+    {
+        Options = Options with { UseSystemProxy = enabled };
+        if (persistSettings) Options.Save();
+    }
+
+    readonly bool persistSettings;
     internal void MarkChecked()
     {
         Options = Options with { CheckedAt = DateTimeOffset.UtcNow };
-        Options.Save();
+        if (persistSettings) Options.Save();
     }
 
     public void Configure(string language, int theme, bool autoCheck)
