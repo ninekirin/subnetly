@@ -260,7 +260,7 @@ public sealed class WorkbookImport
         return path + extension;
     }
 
-    public void Create(string destination, bool replace = false)
+    public void Create(string destination, bool replace = false, bool upgrade = false)
     {
         var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -277,7 +277,7 @@ public sealed class WorkbookImport
             if (replace && File.Exists(destination) && new FileInfo(destination).Length > 0)
             {
                 using var source = new Store(temp);
-                using var target = new Store(destination);
+                using var target = upgrade ? Store.Upgrade(destination) : new Store(destination);
                 source.CopyTo(target);
             }
             else File.Move(temp, destination, replace);

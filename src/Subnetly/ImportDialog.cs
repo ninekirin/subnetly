@@ -95,7 +95,14 @@ public partial class MainWindow
         IsEnabled = false;
         try
         {
-            await Task.Run(() => plan.Create(path, replace));
+            try { await Task.Run(() => plan.Create(path, replace)); }
+            catch (FileVersionException error)
+            {
+                IsEnabled = true;
+                if (!await ConfirmUpgrade(path, error, false)) return;
+                IsEnabled = false;
+                await Task.Run(() => plan.Create(path, replace, upgrade: true));
+            }
             vm.Open(new(path));
             filterText = "";
             Build();

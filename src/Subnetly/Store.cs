@@ -17,12 +17,23 @@ public record Entry(long Address, State Status = State.Available, string Host = 
 
 public record Parameter(string Name, string[] Options);
 
+public sealed class FileVersionException(long version) : IOException
+{
+    public long Version { get; } = version;
+}
+
 public sealed partial class Store : IDisposable
 {
     private readonly SqliteConnection db;
     public string Path { get; }
 
-    public Store(string path, bool create = false)
+    public const int FormatVersion = 2;
+
+    public Store(string path, bool create = false) : this(path, create, false, false) { }
+
+    internal static Store Upgrade(string path) => new(path, false, true, true);
+
+    private Store(string path, bool create, bool upgrade, bool backup)
     {
         Path = path;
         if (create) File.Open(path, FileMode.CreateNew).Dispose();
@@ -46,16 +57,25 @@ public sealed partial class Store : IDisposable
                     PRAGMA application_id=1397637716;
                     """);
             if (Scalar("PRAGMA application_id") != 1397637716) throw new InvalidDataException();
-            if (Scalar("PRAGMA user_version") == 0)
+            var version = Scalar("PRAGMA user_version");
+            if (version != FormatVersion)
             {
+                if (version is < 0 or > FormatVersion || (!create && !upgrade))
+                    throw new FileVersionException(version);
+                if (backup) Backup($"{path}.v{version}.{DateTime.UtcNow:yyyyMMddHHmmssfff}.subnetly");
                 using var tx = db.BeginTransaction();
-                Execute("""
+                if (version == 0) Execute("""
                     ALTER TABLE entries ADD COLUMN port TEXT NOT NULL DEFAULT '';
                     ALTER TABLE entries ADD COLUMN extra TEXT NOT NULL DEFAULT '';
                     ALTER TABLE subnets ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
                     CREATE TABLE parameters(name TEXT PRIMARY KEY COLLATE NOCASE, choices TEXT NOT NULL);
-                    PRAGMA user_version=1;
                     """);
+                Execute("CREATE TABLE view_settings(id INTEGER PRIMARY KEY CHECK(id=1), settings TEXT NOT NULL)");
+                Execute($"PRAGMA user_version={FormatVersion}");
+                _ = Subnets();
+                _ = Parameters();
+                _ = Scalar("SELECT count(*) FROM entries WHERE 0");
+
                 tx.Commit();
             }
             _ = Subnets();
@@ -160,7 +180,7 @@ public sealed partial class Store : IDisposable
         tx.Commit();
     }
 
-    public static void RestoreCopy(string source, string destination)
+    public static void RestoreCopy(string source, string destination, bool upgrade = false)
     {
         // Copy before migrating a legacy file. The backup stays byte-for-byte intact.
         using var original = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -173,7 +193,7 @@ public sealed partial class Store : IDisposable
         try
         {
             using (var target = new Store(temp, true)) original.BackupDatabase(target.db);
-            using (var migrated = new Store(temp)) _ = migrated.Subnets();
+            using (var migrated = new Store(temp, false, upgrade, false)) _ = migrated.Subnets();
             File.Move(temp, destination);
         }
         finally { File.Delete(temp); }

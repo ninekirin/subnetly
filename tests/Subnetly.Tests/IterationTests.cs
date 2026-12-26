@@ -7,6 +7,33 @@ public class IterationTests : IDisposable
     public void Dispose() => dir.Delete(true);
 
     [Fact]
+    public void UpgradeIsExplicitBackedUpAndRejectsFutureVersions()
+    {
+        var path = FileAt("old.subnetly");
+        using (var db = new Store(path, true))
+            db.Save(new(0, "A", "Lab", new("10.0.0.0/24")));
+        void Execute(string sql)
+        {
+            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False");
+            conn.Open();
+            using var command = conn.CreateCommand();
+            command.CommandText = sql;
+            command.ExecuteNonQuery();
+        }
+        Execute("DROP TABLE view_settings; PRAGMA user_version=1");
+        var before = File.ReadAllBytes(path);
+        Assert.Equal(1, Assert.Throws<FileVersionException>(() => new Store(path)).Version);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        using (var upgraded = Store.Upgrade(path))
+            Assert.Equal("Lab", Assert.Single(upgraded.Subnets()).Name);
+        var backup = Assert.Single(dir.GetFiles("*.v1.*.subnetly"));
+        Assert.Equal(1, Assert.Throws<FileVersionException>(() => new Store(backup.FullName)).Version);
+        using (var reopened = new Store(path)) Assert.Single(reopened.Subnets());
+        Execute("PRAGMA user_version=999");
+        Assert.Equal(999, Assert.Throws<FileVersionException>(() => Store.Upgrade(path)).Version);
+    }
+
+    [Fact]
     public void GlobalLookupIncludesEmptyAddressesAcrossGroups()
     {
         using var db = new Store(FileAt("lookup"), true);
@@ -172,7 +199,10 @@ public class CompatibilityTests
                 cmd.ExecuteNonQuery();
             }
             var bytes = File.ReadAllBytes(source);
-            Store.RestoreCopy(source, source + ".copy");
+            Assert.Throws<FileVersionException>(() => new Store(source));
+            Assert.Throws<FileVersionException>(() => Store.RestoreCopy(source, source + ".copy"));
+            Assert.False(File.Exists(source + ".copy"));
+            Store.RestoreCopy(source, source + ".copy", upgrade: true);
             Assert.Equal(bytes, File.ReadAllBytes(source));
             using var db = new Store(source + ".copy");
             var subnet = Assert.Single(db.Subnets());

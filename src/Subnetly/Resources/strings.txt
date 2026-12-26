@@ -139,3 +139,8 @@ SubnetActions|Subnet actions|子网操作|子網操作|子網路操作
 AddressRange|Usable range|可用范围|可用範圍|可用範圍
 SubnetDetails|Show details|展开详情|展開詳情|展開詳細資料
 LessDetails|Hide details|收起详情|收起詳情|收合詳細資料
+Upgrade|Upgrade file|升级文件|升級檔案|升級檔案
+UpgradeWarning|Upgrade file format {0} to {1}? Older apps may not open the upgraded file or preserve later changes.|是否将文件格式从 {0} 升级至 {1}？旧版应用可能无法打开升级后的文件，或丢失升级后的更改。|是否將檔案格式從 {0} 升級至 {1}？舊版應用程式可能無法開啟升級後的檔案，或遺失升級後的變更。|是否將檔案格式從 {0} 升級至 {1}？舊版應用程式可能無法開啟升級後的檔案，或遺失升級後的變更。
+UpgradeBackup|A timestamped backup will be saved beside the original before upgrading.|升级前会在原文件所在目录保存带时间戳的备份。|升級前會在原檔案所在目錄儲存附有時間戳記的備份。|升級前會在原檔案所在目錄儲存附有時間戳記的備份。
+UpgradeCopy|Only the restored copy will be upgraded. The backup stays unchanged.|仅升级恢复出的副本，备份保持不变。|只升級還原的副本，備份保持不變。|只升級還原的副本，備份保持不變。
+NewerFormat|Unsupported file format version. Open it with a compatible version of Subnetly.|文件格式版本不受支持，请使用兼容版本的 Subnetly 打开。|不支援此檔案格式版本，請使用相容版本的 Subnetly 開啟。|不支援此檔案格式版本，請使用相容版本的 Subnetly 開啟。

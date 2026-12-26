@@ -35,7 +35,11 @@ public partial class MainWindow : Window
         Width = 1220; Height = 870; MinWidth = 860; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Closed += (_, _) => vm.Dispose();
-        Opened += (_, _) => { if (vm.OpenFailed) Error(this, new IOException()); };
+        Opened += async (_, _) =>
+        {
+            if (vm.PendingFile != null) await OpenDatabase(vm.PendingFile);
+            else if (vm.OpenFailed) Error(this, new IOException());
+        };
         SizeChanged += (_, _) =>
         {
             if (inspector.Content is DockPanel frame) frame.MaxWidth = EditorLimit();

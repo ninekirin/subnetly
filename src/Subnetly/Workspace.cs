@@ -31,6 +31,7 @@ public partial class Workspace : ObservableObject, IDisposable
         Select(null);
     }
     string? shownPath;
+    internal string? PendingFile { get; }
     public bool OpenFailed { get; }
     [ObservableProperty] private Subnet? current;
     [ObservableProperty] private long page;
@@ -72,10 +73,12 @@ public partial class Workspace : ObservableObject, IDisposable
         if (Options.FileName.Length > 0)
         {
             try { Open(new Store(Options.FileName)); return; }
+            catch (FileVersionException) { PendingFile = Options.FileName; return; }
             catch { OpenFailed = true; }
         }
         var path = Path.Combine(Preferences.Home, "Subnetly.subnetly");
         try { Open(new Store(path, !File.Exists(path))); }
+        catch (FileVersionException) { PendingFile = path; }
         catch
         {
             OpenFailed = true;

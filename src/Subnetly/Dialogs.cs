@@ -29,7 +29,7 @@ public partial class MainWindow
 
     static async void Error(Window owner, Exception ex)
     {
-        var msg = Label(T(ex is ExcelLimitException ? "ExcelLimit" : ex is FormatException ? "Invalid" : "Error"));
+        var msg = Label(T(ex is FileVersionException ? "NewerFormat" : ex is ExcelLimitException ? "ExcelLimit" : ex is FormatException ? "Invalid" : "Error"));
         msg.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var panel = Stack(msg);
         var d = Dialog("SubnetlyTitle", panel);
@@ -148,6 +148,42 @@ public partial class MainWindow
         _ = Dialog("Calc", body).ShowDialog(this);
     }
 
+    async Task<bool> ConfirmUpgrade(string path, FileVersionException error, bool restoring)
+    {
+        if (error.Version is < 0 or > Store.FormatVersion) throw error;
+        var warning = Label(string.Format(T("UpgradeWarning"), error.Version, Store.FormatVersion));
+        warning.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        var note = Label(T(restoring ? "UpgradeCopy" : "UpgradeBackup"));
+        note.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        var body = Stack(Label(Path.GetFileName(path), 16, true), warning, note);
+        var dialog = Dialog("Upgrade", body, 460);
+        body.Children.Add(Row(Btn("Cancel", () => dialog.Close(false)), Btn("Upgrade", () => dialog.Close(true), true)));
+        return await dialog.ShowDialog<bool>(this);
+    }
+
+    internal async Task OpenDatabase(string path, string? restoreTo = null)
+    {
+        try
+        {
+            Store Open(bool upgrade)
+            {
+                if (restoreTo == null) return upgrade ? Store.Upgrade(path) : new Store(path);
+                Store.RestoreCopy(path, restoreTo, upgrade);
+                return new Store(restoreTo);
+            }
+            Store store;
+            try { store = Open(false); }
+            catch (FileVersionException error)
+            {
+                if (!await ConfirmUpgrade(path, error, restoreTo != null)) return;
+                store = Open(true);
+            }
+            vm.Open(store);
+            Build();
+        }
+        catch (Exception ex) { Error(this, ex); }
+    }
+
     async void FileAction(string key)
     {
         try
@@ -176,7 +212,7 @@ public partial class MainWindow
                 var pick = await StorageProvider.OpenFilePickerAsync(new() { Title = T(key), FileTypeFilter = [type] });
                 source = pick.FirstOrDefault()?.TryGetLocalPath();
                 if (source == null) return;
-                if (key == "Open") { vm.Open(new Store(source)); Build(); return; }
+                if (key == "Open") { await OpenDatabase(source); return; }
                 if (key == "Import")
                 {
                     using var reader = File.OpenText(source);
@@ -210,8 +246,7 @@ public partial class MainWindow
                 case "New": vm.Open(new Store(path, true)); Build(); break;
                 case "Backup": vm.Data.Backup(path); break;
                 case "Restore":
-                    Store.RestoreCopy(source!, path);
-                    vm.Open(new Store(path)); Build(); break;
+                    await OpenDatabase(source!, path); break;
                 case "Excel":
                 case "Export":
                     await Task.Run(() =>
