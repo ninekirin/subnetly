@@ -7,7 +7,7 @@ for rid do
         osx-arm64|osx-x64|win-arm64|win-x64|linux-arm64|linux-x64) ;;
         *) exit 2 ;;
     esac
-    out="artifacts/$rid"
+    out="artifacts/0.1.0/$rid"
     case "$rid" in
         osx-*)
             mkdir -p "$out/Subnetly.app/Contents"
@@ -20,6 +20,6 @@ for rid do
         *) chmod +x "$out/Subnetly";;
     esac
     if [ "$(uname)" = Darwin ]; then
-        case "$rid" in osx-*) codesign --force --deep --sign - "artifacts/$rid/Subnetly.app";; esac
+        case "$rid" in osx-*) codesign --force --deep --sign - "artifacts/0.1.0/$rid/Subnetly.app";; esac
     fi
 done
