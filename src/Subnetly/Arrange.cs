@@ -128,8 +128,16 @@ public partial class MainWindow
         var subnets = new ContentControl();
         var selected = groups.FirstOrDefault(g => g.Name == vm.Current?.Folder) ?? groups.First();
         var heading = Label(GroupName(selected), 13, true);
+        var buttons = new Dictionary<SubnetGroup, Button>();
         void Select(SubnetGroup group)
         {
+            foreach (var (item, button) in buttons)
+            {
+                var active = item == group;
+                button.Background = active ? Brush.Parse("#384165DC") : Tint;
+                button.Content = (active ? "✓  " : "") + GroupName(item);
+                button.FontWeight = active ? FontWeight.SemiBold : FontWeight.Normal;
+            }
             heading.Text = GroupName(group);
             subnets.Content = ReorderList(group.Subnets, subnet => Box(Label(
                 string.IsNullOrWhiteSpace(subnet.Name) ? subnet.Net.ToString() : $"{subnet.Name}   ·   {subnet.Net}"), 8));
@@ -137,7 +145,7 @@ public partial class MainWindow
         var groupList = ReorderList(groups, group =>
         {
             var button = Btn("Group", () => Select(group));
-            button.Content = GroupName(group);
+            buttons[group] = button;
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             return button;
         });

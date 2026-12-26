@@ -90,8 +90,33 @@ public partial class MainWindow
         var list = Stack();
         list.Margin = new(0, 0, 0, 12);
         var all = vm.Data.Subnets();
+        var visible = new List<(Subnet Subnet, Button Button)>();
+        void Choose(Subnet subnet)
+        {
+            vm.Select(subnet);
+            inspector.Content = null;
+            foreach (var (item, button) in visible)
+            {
+                button.Background = item.Id == subnet.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
+                if (item.Id != subnet.Id) continue;
+                button.Focus();
+                button.BringIntoView();
+            }
+            ShowAddresses();
+            RefreshNativeCommands();
+        }
+        list.KeyDown += (_, e) =>
+        {
+            if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Up or Key.Down)) return;
+            var index = visible.FindIndex(pair => pair.Button.IsKeyboardFocusWithin);
+            if (index < 0) return;
+            e.Handled = true;
+            int next = index + (e.Key == Key.Down ? 1 : -1);
+            if (next >= 0 && next < visible.Count) Choose(visible[next].Subnet);
+        };
         void Render()
         {
+            visible.Clear();
             list.Children.Clear();
             var groups = all.GroupBy(s => s.Folder);
             foreach (var group in sort == 1 ? groups.OrderBy(g => g.Key).AsEnumerable() : groups)
@@ -103,7 +128,8 @@ public partial class MainWindow
                 list.Children.Add(header);
                 foreach (var s in sort switch { 1 => matches.OrderBy(s => s.Name), 2 => matches.OrderBy(s => s.Net.Start), _ => matches })
                 {
-                    var b = Btn("Edit", () => { vm.Select(s); Build(); });
+                    var b = Btn("Edit", () => Choose(s));
+                    visible.Add((s, b));
                     b.Content = s.Name == "" ? Label(s.Net.ToString(), 14, true) : Stack(Label(s.Name, 14, true), Label(s.Net.ToString(), 12));
                     b.HorizontalAlignment = HorizontalAlignment.Stretch;
                     b.Background = s.Id == vm.Current?.Id ? Brush.Parse("#304165DC") : Brushes.Transparent;
