@@ -61,3 +61,4 @@ Page|Page|页码|頁碼|頁碼
 SubnetlyTitle|Subnetly|Subnetly|Subnetly|Subnetly
 Prev|Previous|上一页|上一頁|上一頁
 Next|Next|下一页|下一頁|下一頁
+Find|Find next|查找下页|尋找下一頁|尋找下一頁

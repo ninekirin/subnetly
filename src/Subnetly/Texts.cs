@@ -20,7 +20,7 @@ public static class Texts
         var culture = Language == "" ? CultureInfo.CurrentUICulture.Name : Language;
         int index = Array.IndexOf(Rows["key"], culture);
         if (index < 1 && culture.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
-            index = culture.Contains("Hant") || culture.EndsWith("MO") ? 3 : 2;
+            index = culture.EndsWith("TW") ? 4 : culture.Contains("Hant") || culture.EndsWith("MO") ? 3 : 2;
         return Rows[key][Math.Max(index, 1)];
     }
 }

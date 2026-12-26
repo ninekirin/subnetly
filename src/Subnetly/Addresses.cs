@@ -42,7 +42,7 @@ public partial class MainWindow
         var info = Label($"{Ip(n.First)} — {Ip(n.Last)}     {T("Vlan")}  {s.Vlan.DefaultIfBlank()}     {s.Notes}");
         var input = search = new TextBox { Width = 190, Watermark = T("Search"), Text = vm.Query };
         var filter = new ComboBox { ItemsSource = States.Prepend("All").Select(T).ToArray(), SelectedIndex = vm.Filter is State f ? (int)f + 1 : 0, Width = 125 };
-        var toolbar = Row(input, filter, Btn("Grid", () => { vm.Table = false; ShowAddresses(); }, !vm.Table),
+        var toolbar = Row(input, filter, Btn("Find", () => { if (vm.FindNext()) Go(vm.Page); }), Btn("Grid", () => { vm.Table = false; ShowAddresses(); }, !vm.Table),
             Btn("Table", () => { vm.Table = true; ShowAddresses(); }, vm.Table));
         var legend = new WrapPanel();
         string[] names = [.. States, "Network", "Broadcast", "Gateway"];
@@ -127,6 +127,7 @@ public partial class MainWindow
             }
             area.Content = count == 0 ? Label(T("None")) : vm.Table ? table : grid;
         }
+        input.KeyDown += (_, e) => { if (e.Key == Key.Enter && vm.FindNext()) { inspector.Content = null; Render(); } };
         input.TextChanged += (_, _) =>
         {
             if (input != search || vm.Query == Value(input)) return;

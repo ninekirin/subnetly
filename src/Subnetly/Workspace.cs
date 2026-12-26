@@ -18,7 +18,7 @@ public record Preferences(string Language = "", int Theme = 0, string FileName =
 
 public partial class Workspace : ObservableObject, IDisposable
 {
-    public Preferences Options { get; private set; } = Preferences.Load();
+    public Preferences Options { get; private set; } = new();
     public Store Data { get; private set; } = null!;
     public bool OpenFailed { get; }
     [ObservableProperty] private Subnet? current;
@@ -29,8 +29,15 @@ public partial class Workspace : ObservableObject, IDisposable
     public long Pages => ((Current?.Net.Total ?? 1) + 255) / 256;
     public long Offset => Current!.Net.Start + Page * 256;
 
+    public Workspace(Store store)
+    {
+        Data = store;
+        Select(store.Subnets().FirstOrDefault());
+    }
+
     public Workspace()
     {
+        Options = Preferences.Load();
         Texts.Language = Options.Language;
         if (Options.FileName.Length > 0)
         {
@@ -73,6 +80,26 @@ public partial class Workspace : ObservableObject, IDisposable
 
     public static State Effective(Subnet s, Entry e) =>
         s.Router == e.Address && e.Status == State.Available ? State.Reserved : e.Status;
+
+    // Search only stored rows across pages, never enumerate an entire IPv4 range.
+    public bool FindNext()
+    {
+        var s = Current!;
+        if (Query.Length == 0 && Filter is null or State.Available) return false;
+        var next = Offset + 256;
+        var candidates = Data.Entries(s, next).Concat(Data.Entries(s, 0, next - 1));
+        foreach (var e in candidates)
+        {
+            if (Filter != null && Effective(s, e) != Filter) continue;
+            if (!Matches(e)) continue;
+            Page = (e.Address - s.Net.Start) / 256;
+            return true;
+        }
+        return false;
+    }
+
+    private bool Matches(Entry e) => Query.Length == 0 ||
+        $"{e.IP} {e.Host} {e.Mac} {e.Description}".Contains(Query, StringComparison.OrdinalIgnoreCase);
 
     public IEnumerable<Entry> Visible()
     {
