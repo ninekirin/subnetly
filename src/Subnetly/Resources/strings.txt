@@ -258,3 +258,4 @@ NatFailed|Test failed|检测失败|測試失敗|測試失敗
 NatIndependent|EndpointIndependent|EndpointIndependent|EndpointIndependent|EndpointIndependent
 NatAddress|AddressDependent|AddressDependent|AddressDependent|AddressDependent
 NatAddressPort|AddressAndPortDependent|AddressAndPortDependent|AddressAndPortDependent|AddressAndPortDependent
+ArpUnavailable|Could not read the ARP cache|无法读取 ARP 缓存|無法讀取 ARP 快取|無法讀取 ARP 快取

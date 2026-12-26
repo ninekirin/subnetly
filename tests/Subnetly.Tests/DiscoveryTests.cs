@@ -129,6 +129,33 @@ public class DiscoveryTests
         finally { dir.Delete(true); }
     }
 
+    [Fact]
+    public async Task BatchReadsDelayedMacOnlyForMatchingLocalReplies()
+    {
+        var link = new LocalNetwork(new Adapter(), IPAddress.Parse("10.0.0.5"), new("10.0.0.0/24"), "10.0.0.1", "");
+        int reads = 0;
+        long gateway = Network.Parse("10.0.0.1");
+        var macs = await LocalNetwork.BatchMacs([link], link, [gateway, Network.Parse("192.168.100.1")],
+            default, () => Assert.Fail("Unexpected failure"), (_, _) => Task.FromResult(++reads == 1
+                ? "? (10.0.0.1) at (incomplete) on en0 ifscope [ethernet]"
+                : "? (10.0.0.1) at 0:1:ab:2:3:4 on en0 ifscope [ethernet]\n? (10.0.0.2) at a:b:c:d:e:f on en0"));
+        Assert.Equal(2, reads);
+        Assert.Equal(gateway, Assert.Single(macs).Key);
+        Assert.Equal("00:01:AB:02:03:04", macs[gateway]);
+    }
+
+    [Fact]
+    public async Task CacheErrorsPreservePingRepliesAndReportFailure()
+    {
+        bool failed = false;
+        var result = await LocalNetwork.CheckKnown([], "10.0.0.1", new("10.0.0.0/24"),
+            (_, _) => Task.FromResult(true), _ => throw new IOException(), default, lookupNames: false,
+            cacheUnavailable: () => failed = true);
+        Assert.True(failed);
+        Assert.Equal("Active", Assert.Single(result).Source);
+        Assert.Empty(result[0].Entry.Mac);
+    }
+
     [AvaloniaFact]
     public void OnlyCustomShowsInputAndPingVisitsRegisteredAddressesOnce()
     {
@@ -148,7 +175,8 @@ public class DiscoveryTests
             try
             {
                 window.ShowDiscovery([new(new Adapter(), IPAddress.Parse("10.0.0.5"), new("10.0.0.0/24"), "10.0.0.1", "10.0.0.2")],
-                    _ => Task.FromResult("192.168.100.0/24 dev utun3"));
+                    _ => Task.FromResult("192.168.100.0/24 dev utun3"),
+                    readCache: (_, _) => Task.FromResult("? (10.0.0.1) at 0:1:ab:2:3:4 on utun3"));
                 var dialog = window.OwnedWindows.Single();
                 var controls = dialog.GetLogicalDescendants();
                 var combo = controls.OfType<ComboBox>().Single(c => c.Items.Contains(Texts.T("Custom")));
@@ -167,6 +195,10 @@ public class DiscoveryTests
                 Assert.Empty(calls);
                 browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(["10.111.241.1", "192.168.100.1"], calls.Order().ToArray());
+                input.Text = "10.0.0.0/24, 192.168.100.0/24";
+                browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Single(controls.OfType<TextBlock>(), t => t.Text == "00:01:AB:02:03:04");
+                Assert.Contains(controls.OfType<TextBlock>(), t => t.Text == Texts.T("Mac"));
                 combo.SelectedIndex = 0;
                 Assert.False(input.IsVisible);
                 Assert.False(db.CanUndo);

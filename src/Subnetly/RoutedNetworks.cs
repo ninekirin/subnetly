@@ -58,7 +58,7 @@ internal static class RoutedNetworks
     {
         // Off-link ARP entries belong to the next hop, not to remote devices.
         var results = await LocalNetwork.CheckKnown([], "", net, ping ?? LocalNetwork.Responds,
-            _ => Task.FromResult(""), token, lookupNames: ping == null, includeRange: true, progress: progress);
+            null, token, lookupNames: ping == null, includeRange: true, progress: progress);
         return results.ToList();
     }
 }

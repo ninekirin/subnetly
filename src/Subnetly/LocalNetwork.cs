@@ -74,7 +74,7 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         if (OperatingSystem.IsMacOS())
         {
             info.FileName = "/usr/sbin/arp";
-            foreach (var arg in new[] { "-an", "-i", Adapter.Name }) info.ArgumentList.Add(arg);
+            foreach (var arg in new[] { "-n", "-i", Adapter.Name, "-a" }) info.ArgumentList.Add(arg);
         }
         else if (OperatingSystem.IsWindows())
         {
@@ -83,11 +83,65 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
         }
         else return "";
         using var process = Process.Start(info)!;
-        return await process.StandardOutput.ReadToEndAsync(token);
+        var output = await process.StandardOutput.ReadToEndAsync(token);
+        await process.WaitForExitAsync(token);
+        if (process.ExitCode != 0) throw new IOException();
+        return output;
+    }
+
+    // Read a snapshot after Ping. A short second read handles delayed neighbor updates.
+    static async Task<Entry[]> ReadNeighbors(Network net, Func<CancellationToken, Task<string>> read,
+        HashSet<long> expected, CancellationToken token, Action? unavailable)
+    {
+        Entry[] rows = [];
+        bool readOnce = false;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(200, token);
+            try
+            {
+                var text = await read(token);
+                token.ThrowIfCancellationRequested();
+                rows = Neighbors(text, net).ToArray();
+                readOnce = true;
+                if (expected.IsSubsetOf(rows.Select(r => r.Address))) break;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { }
+        }
+        if (!readOnce) unavailable?.Invoke();
+        return rows;
+    }
+
+    internal static async Task<Dictionary<long, string>> BatchMacs(LocalNetwork[] networks, LocalNetwork selected,
+        IEnumerable<long> replies, CancellationToken token, Action unavailable,
+        Func<LocalNetwork, CancellationToken, Task<string>>? read = null)
+    {
+        // Prefer the selected link for overlapping subnets. Never substitute the next hop.
+        LocalNetwork? InterfaceFor(long ip)
+        {
+            if (selected.Net.Contains(ip)) return selected;
+            var links = networks.Where(n => n.Net.Contains(ip)).DistinctBy(n => n.Adapter.Name).Take(2).ToArray();
+            return links.Length == 1 ? links[0] : null;
+        }
+        var found = new Dictionary<long, string>();
+        foreach (var group in replies.GroupBy(InterfaceFor))
+        {
+            if (group.Key is not { } link) continue;
+            var ips = group.ToHashSet();
+            long own = Network.Parse(link.Address.ToString());
+            if (ips.Remove(own))
+                found[own] = MacAddress.Normalize(link.Adapter.GetPhysicalAddress().ToString());
+            if (ips.Count == 0) continue;
+            var rows = await ReadNeighbors(link.Net, ct => read == null ? link.Cache(ct) : read(link, ct),
+                ips, token, unavailable);
+            foreach (var row in rows)
+                if (ips.Contains(row.Address)) found[row.Address] = row.Mac;
+        }
+        return found;
     }
 
     internal async Task<(List<Device> Devices, bool Bonjour)> Discover(CancellationToken token,
-        IProgress<PingProgress> progress, Network range, IEnumerable<long> registered)
+        IProgress<PingProgress> progress, Network range, IEnumerable<long> registered, Action cacheUnavailable)
     {
         if (range.Start < Net.Start || range.End > Net.End) throw new ArgumentOutOfRangeException(nameof(range));
         var devices = new Dictionary<long, Device>();
@@ -119,7 +173,7 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
             catch (Exception) when (!token.IsCancellationRequested) { }
         }
         var result = await CheckKnown(devices, Gateway, range, Responds, Cache, token,
-            includeRange: RoutedNetworks.SupportsInventory(range), progress: progress, registered: registered);
+            includeRange: RoutedNetworks.SupportsInventory(range), progress: progress, registered: registered, cacheUnavailable: cacheUnavailable);
         return (result.ToList(), bonjour);
     }
 
@@ -141,9 +195,9 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
     }
 
     internal static async Task<Device[]> CheckKnown(Dictionary<long, Device> devices, string gateway, Network network,
-        Func<IPAddress, CancellationToken, Task<bool>> responds, Func<CancellationToken, Task<string>> readCache,
+        Func<IPAddress, CancellationToken, Task<bool>> responds, Func<CancellationToken, Task<string>>? readCache,
         CancellationToken token, bool lookupNames = true, bool includeRange = false, IProgress<PingProgress>? progress = null,
-        IEnumerable<long>? registered = null)
+        IEnumerable<long>? registered = null, Action? cacheUnavailable = null)
     {
         token.ThrowIfCancellationRequested();
         if (gateway.Length > 0 && network.Contains(Network.Parse(gateway)))
@@ -179,8 +233,11 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
                 devices[address] = existing with { Source = "Active" };
         }
         token.ThrowIfCancellationRequested();
-        try { MergeNeighbors(devices, Neighbors(await readCache(token), network)); }
-        catch (Exception) when (!token.IsCancellationRequested) { }
+        if (readCache != null)
+        {
+            var expected = replied.Where(ip => devices[ip].Source != "Local").ToHashSet();
+            MergeNeighbors(devices, await ReadNeighbors(network, readCache, expected, token, cacheUnavailable));
+        }
         token.ThrowIfCancellationRequested();
         var result = devices.Values.OrderBy(d => d.Entry.Address).ToArray();
         if (!lookupNames) return result;

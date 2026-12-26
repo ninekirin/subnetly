@@ -38,7 +38,8 @@ public partial class MainWindow
     }
 
     internal void ShowDiscovery(LocalNetwork[] networks, Func<CancellationToken, Task<string>> readRoutes,
-        Func<Network, CancellationToken, IProgress<PingProgress>, Task<(List<Device> Devices, bool Bonjour)>>? localDiscovery = null)
+        Func<Network, CancellationToken, IProgress<PingProgress>, Task<(List<Device> Devices, bool Bonjour)>>? localDiscovery = null,
+        Func<LocalNetwork, CancellationToken, Task<string>>? readCache = null)
     {
         var adapters = new ComboBox
         {
@@ -166,19 +167,34 @@ public partial class MainWindow
             browse.IsVisible = enabled;
             cancel.IsVisible = !enabled;
         }
+        void CacheUnavailable()
+        {
+            if (!devices.Children.OfType<TextBlock>().Any(t => t.Text == T("ArpUnavailable")))
+                devices.Children.Add(Label(T("ArpUnavailable")));
+        }
         async Task CheckRegistered(CancellationToken token)
         {
             int total = 0, up = 0;
+            var macCells = new Dictionary<long, TextBlock>();
             await foreach (var replies in vm.Data.CheckRegistered(vm.Data.Subnets(), ranges, Echo, token))
             {
                 foreach (var (entry, replied) in replies)
                 {
-                    total++;
-                    if (replied) up++;
-                    devices.Children.Add(Label($"{entry.IP}     {T(replied ? "Online" : "NoReply")}     {entry.Host}"));
+                    if (total++ == 0) devices.Children.Add(DeviceRow(true, T("IP"), T("Mac"), T("Host"), T("Status")));
+                    var row = DeviceRow(false, entry.IP, "", entry.Host, T(replied ? "Active" : "NoReply"));
+                    if (replied)
+                    {
+                        up++;
+                        macCells[entry.Address] = (TextBlock)row.Children[1];
+                    }
+                    devices.Children.Add(row);
                 }
                 status.Text = string.Format(T("PingResult"), up, total);
             }
+            var macs = await LocalNetwork.BatchMacs(networks, networks[adapters.SelectedIndex], macCells.Keys,
+                token, CacheUnavailable, readCache);
+            token.ThrowIfCancellationRequested();
+            foreach (var (address, mac) in macs) macCells[address].Text = mac;
             if (total == 0) status.Text = T("NoRegistered");
             progress.IsVisible = false;
         }
@@ -245,7 +261,18 @@ public partial class MainWindow
                 IEnumerable<long> Registered() => vm.Data.Registered(vm.Data.Subnets(), ranges, token).Select(e => e.Address);
                 var result = remote ? (Devices: await RoutedNetworks.Check(destination, token, progress: reporter), Bonjour: true)
                     : localDiscovery != null ? await localDiscovery(destination, token, reporter)
-                    : await local.Discover(token, reporter, destination, RoutedNetworks.SupportsInventory(destination) ? [] : Registered());
+                    : await local.Discover(token, reporter, destination, RoutedNetworks.SupportsInventory(destination) ? [] : Registered(), CacheUnavailable);
+                if (remote)
+                {
+                    var macs = await LocalNetwork.BatchMacs(networks, local, result.Devices.Select(d => d.Entry.Address),
+                        token, CacheUnavailable, readCache);
+                    for (int i = 0; i < result.Devices.Count; i++)
+                    {
+                        var device = result.Devices[i];
+                        if (macs.TryGetValue(device.Entry.Address, out var mac))
+                            result.Devices[i] = device with { Entry = device.Entry with { Mac = mac } };
+                    }
+                }
                 token.ThrowIfCancellationRequested();
                 UpdateProgress(reporter.Latest, true);
                 if (result.Devices.Count == 0) devices.Children.Add(Label(T("NoHits")));
