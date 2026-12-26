@@ -3,8 +3,18 @@ using System.Text.Json;
 
 namespace Subnetly;
 
-public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false, bool AutoCheck = true, DateTimeOffset CheckedAt = default, bool UseSystemProxy = true, string Palette = "ClassicBlue")
+public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false, bool AutoCheck = true, DateTimeOffset CheckedAt = default, bool UseSystemProxy = true, string Palette = "ClassicBlue", string[]? RecentFiles = null)
 {
+    internal static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    internal Preferences Remember(string path) => this with
+    {
+        FileName = path,
+        Closed = false,
+        RecentFiles = (RecentFiles ?? []).Prepend(path).Where(p => !string.IsNullOrWhiteSpace(p))
+            .Distinct(PathComparer).Take(10).ToArray()
+    };
+
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Subnetly");
     static string Config => Path.Combine(Home, "settings.json");
     public static Preferences Load()
@@ -25,12 +35,18 @@ public partial class Workspace : ObservableObject, IDisposable
     public void CloseFile()
     {
         Options = Options with { Closed = true, FileName = "" };
-        if (active?.Path == shownPath) Options.Save();
+        if (persistSettings) Options.Save();
         active?.Dispose();
         active = null;
         Select(null);
     }
-    string? shownPath;
+    internal void Forget(string path)
+    {
+        Options = Options with { RecentFiles = (Options.RecentFiles ?? []).Where(p => !Preferences.PathComparer.Equals(p, path)).ToArray() };
+        if (Preferences.PathComparer.Equals(path, Options.FileName))
+            Options = Options with { FileName = "", Closed = true };
+        if (persistSettings) Options.Save();
+    }
     [ObservableProperty] private Subnet? current;
     [ObservableProperty] private long page;
     [ObservableProperty] private string query = "";
@@ -57,17 +73,13 @@ public partial class Workspace : ObservableObject, IDisposable
     }
     public long Offset => Current!.Net.Start + Page * 256;
 
-    public Workspace(Store store)
-    {
-        active = store;
-        HideAvailable = store.View.HideAvailable;
-        Select(store.Subnets().FirstOrDefault());
-    }
+    public Workspace(Store store) => Open(store);
 
     public Workspace()
     {
         persistSettings = true;
         Options = Preferences.Load();
+        if (!Options.Closed && !string.IsNullOrEmpty(Options.FileName)) Options = Options.Remember(Options.FileName);
         Texts.Language = Options.Language;
     }
 
@@ -84,11 +96,11 @@ public partial class Workspace : ObservableObject, IDisposable
     {
         var first = db.Subnets().FirstOrDefault();
         active?.Dispose();
-        active = db; shownPath = db.Path;
+        active = db;
         HideAvailable = db.View.HideAvailable;
-        Options = Options with { FileName = db.Path, Closed = false };
+        Options = Options.Remember(Path.GetFullPath(db.Path));
         Select(first);
-        Options.Save();
+        if (persistSettings) Options.Save();
     }
 
     internal void SetUpdateProxy(bool enabled)

@@ -47,7 +47,8 @@ public partial class MainWindow : Window
         try
         {
             var path = document ?? vm.StartupFile();
-            if (path != null) await OpenDatabase(path);
+            if (path != null && document == null) await OpenRecent(path);
+            else if (path != null) await OpenDatabase(path);
             else if (vm.IsOpen) Build();
         }
         catch (Exception ex) { Error(this, ex); }
@@ -153,6 +154,7 @@ public partial class MainWindow : Window
         var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = BrandBlue, Width = 23, Height = 23 };
         var files = MenuButton("Data", FileKeys);
+        RefreshRecentMenus();
         var edit = MenuButton("Edit", EditKeys);
         var tools = MenuButton("Tools", ToolKeys);
         if (vm.IsOpen) ToolTip.SetTip(files, vm.Data.Path);

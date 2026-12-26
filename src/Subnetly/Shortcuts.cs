@@ -32,7 +32,7 @@ public partial class MainWindow
         ["Discover"] = new(Key.D, Mod | KeyModifiers.Shift),
         ["Settings"] = new(Key.OemComma, Mod)
     };
-    static readonly string[] FileKeys = ["New", "Open", "SaveAs", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
+    static readonly string[] FileKeys = ["New", "Open", "Recent", "SaveAs", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
     static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "Save", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
     static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "-", "Fields", "Settings", "-", "CheckUpdates", "About"];
     Action? saveEditor;
@@ -65,6 +65,7 @@ public partial class MainWindow
 
     bool Enabled(string key) => key switch
     {
+        "Recent" => vm.Options.RecentFiles is { Length: > 0 },
         "ResetWidths" => vm.IsOpen && vm.Data.View.Widths.Count > 0,
         "GlobalFind" or "SaveAs" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
         "Save" => inspector.Content != null && saveEditor != null,
@@ -126,7 +127,8 @@ public partial class MainWindow
         {
             if (key == "-") { menu.Items.Add(new Separator()); continue; }
             var item = new MenuItem { Header = MenuTitle(key), InputGesture = Shortcuts.GetValueOrDefault(key), IsEnabled = Enabled(key) };
-            item.Click += (_, _) => InvokeCommand(key);
+            if (key == "Recent") recentMenu = item;
+            else item.Click += (_, _) => InvokeCommand(key);
             menu.Opening += (_, _) => item.IsEnabled = Enabled(key);
             menu.Items.Add(item);
         }

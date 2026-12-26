@@ -51,7 +51,7 @@ public class DesktopTests
                 Assert.Equal("Lagoon", vm.Options.Palette);
                 Assert.Equal(ThemePalette.All[1].Primary, Find(window, "Open").Background);
                 var json = System.Text.Json.JsonSerializer.Serialize(vm.Options);
-                Assert.Equal(vm.Options, System.Text.Json.JsonSerializer.Deserialize<Preferences>(json));
+                Assert.Equal(json, System.Text.Json.JsonSerializer.Serialize(System.Text.Json.JsonSerializer.Deserialize<Preferences>(json)));
                 Assert.Equal("ClassicBlue", System.Text.Json.JsonSerializer.Deserialize<Preferences>("{}")!.Palette);
             }
             finally { window.Close(); }

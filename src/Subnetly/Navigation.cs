@@ -67,7 +67,8 @@ public partial class MainWindow
             {
                 if (key == "-") { menu.Items.Add(new NativeMenuItemSeparator()); continue; }
                 var item = new NativeMenuItem(MenuTitle(key)) { Gesture = Shortcuts.GetValueOrDefault(key) };
-                item.Click += (_, _) => InvokeCommand(key);
+                if (key == "Recent") item.Menu = nativeRecent = new NativeMenu();
+                else item.Click += (_, _) => InvokeCommand(key);
                 menu.Items.Add(item);
                 nativeItems[key] = item;
             }

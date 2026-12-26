@@ -224,3 +224,8 @@ Iris|Iris|鸢尾紫|鳶尾紫|鳶尾紫
 Berry|Berry|莓果红|莓果紅|莓果紅
 Amber|Amber|琥珀橙|琥珀橙|琥珀橙
 Graphite|Graphite|石墨灰|石墨灰|石墨灰
+Recent|Open Recent|最近打开|最近開啟|最近開啟
+RecentMissing|File not found|找不到文件|找不到檔案|找不到檔案
+RecentQuestion|Remove this file from Open Recent?|是否从最近打开的文件列表中移除此记录？|是否從最近開啟的檔案清單移除此紀錄？|是否從最近開啟的檔案清單移除此紀錄？
+RecentKeep|Keep|保留|保留|保留
+RecentRemove|Remove from list|从列表移除|從清單移除|從清單移除
