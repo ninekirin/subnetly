@@ -1,4 +1,4 @@
-# Subnetly 0.7.2
+# Subnetly 0.7.3
 
 A lightweight, modern IP address management tool.
 
@@ -32,6 +32,8 @@ dotnet test
 本机网络探测可选择系统路由或手动输入私有 IPv4 网段（/24 到 /32）。较大的路由需改为其中一个小网段。点击探测后由系统决定出口，仅显示响应 Ping 的设备，并尝试反向 DNS。跨路由不采集远端 MAC 或 Bonjour。清空 CIDR 可恢复本机探测。
 
 选中左侧子网后按 ↑ / ↓ 可按列表顺序跨组切换。排序窗格以勾号和背景色标出当前组。表格隐藏空闲地址时，整个子网的占用记录（含网关）按 IP 排序，每 256 条一页，只有一页时隐藏分页栏。
+
+顶部显示可用范围、网关和 VLAN。点击「展开详情」查看网络地址、广播地址和备注。右上角的「…」菜单用于编辑或删除子网。表格中点击「筛选列」打开列筛选，再次点击收起并清空条件。选中有记录的地址后，表格下方显示「释放所选」。
 
 单击选中地址，双击打开编辑窗格，拖动左边缘调整宽度。窗格打开时单击表格单元格可聚焦对应字段，只读 IP 列聚焦 MAC 地址。表格默认依次显示 IP、MAC、主机名，Excel 和 CSV 列顺序保持兼容。启用「隐藏空闲地址」可聚焦已分配、预留或 DHCP 地址。在隐藏模式下，「查找下页」可跳到有匹配记录的页面。要找可分配 IP，可在状态筛选中选择「空闲」。
 
@@ -98,10 +100,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.7.2/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.7.3/win-x64
 ```
 
-| 目标目录（artifacts/0.7.2/ 下） | 入口 |
+| 目标目录（artifacts/0.7.3/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |

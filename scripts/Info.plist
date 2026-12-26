@@ -5,8 +5,8 @@
 <key>CFBundleExecutable</key><string>Subnetly</string>
 <key>CFBundleIconFile</key><string>Subnetly.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>11</string>
-<key>CFBundleShortVersionString</key><string>0.7.2</string>
+<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleShortVersionString</key><string>0.7.3</string>
 <key>NSLocalNetworkUsageDescription</key><string>Subnetly uses Bonjour to find devices on the local network you select.</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
