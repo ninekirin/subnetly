@@ -40,10 +40,21 @@ public partial class MainWindow
         catch (Exception ex) { Error(this, ex); }
     }
 
+    NativeMenu? menuBar;
+    string? menuLanguage;
+    readonly Dictionary<string,NativeMenuItem> nativeItems=new();
     void SetMenus()
     {
         if (!OperatingSystem.IsMacOS()) return;
-        var bar = new NativeMenu();
+        if(menuBar!=null && menuLanguage==Language)
+        {
+            foreach(var key in FileKeys) nativeItems[key].IsEnabled=FileEnabled(key);
+            return;
+        }
+        menuLanguage=Language;
+        var bar=menuBar??new NativeMenu();
+        bar.Items.Clear();
+        nativeItems.Clear();
         NativeMenu Section(string title)
         {
             var menu = new NativeMenu();
@@ -55,6 +66,7 @@ public partial class MainWindow
             var item = new NativeMenuItem(T(key)) { IsEnabled = enabled };
             item.Click += (_, _) => { if (IsEnabled) action(); };
             menu.Items.Add(item);
+            nativeItems[key]=item;
         }
         var file = Section("Data");
         foreach (var key in FileKeys) Item(file, key, () => FileAction(key), FileEnabled(key));
@@ -68,7 +80,8 @@ public partial class MainWindow
         Item(tools, "Fields", Fields);
         Item(tools, "Settings", Settings);
         Item(tools, "About", About);
-        NativeMenu.SetMenu(this, bar);
+        if(menuBar==null) NativeMenu.SetMenu(this, bar);
+        menuBar=bar;
     }
 
     static readonly string[] FileKeys = ["New", "Open", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
