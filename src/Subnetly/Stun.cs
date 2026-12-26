@@ -7,7 +7,27 @@ namespace Subnetly;
 
 internal record StunServer(string Host, int Port)
 {
-    internal static readonly string[] Presets = ["stunserver2025.stunprotocol.org:3478", "stun.voipgate.com:3478"];
+    internal static readonly string[] Presets = LoadPresets();
+
+    static string[] LoadPresets()
+    {
+        using var reader = new StreamReader(typeof(StunServer).Assembly.GetManifestResourceStream("Subnetly.Resources.stun-servers.txt")!);
+        return reader.ReadToEnd().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => !line.StartsWith('#')).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    internal static StunServer[] Candidates()
+    {
+        var shuffled = Presets.Select(line => Parse(line)!).ToArray();
+        Random.Shared.Shuffle(shuffled);
+        // Include an alternative port without testing the entire public directory.
+        var alternate = shuffled.FirstOrDefault(s => s.Port == 443);
+        var hosts = shuffled.Where(s => s.Host != alternate?.Host).DistinctBy(s => s.Host).Take(4).ToList();
+        if (alternate != null) hosts.Insert(Math.Min(1, hosts.Count), alternate);
+        return hosts.Take(4).ToArray();
+    }
+
+    public override string ToString() => $"{Host}:{Port}";
 
     internal static StunServer? Parse(string text)
     {

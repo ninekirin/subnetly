@@ -47,7 +47,9 @@ public class NatDialogTests
                 var lists = controls.OfType<ComboBox>().ToArray();
                 Assert.False(input.IsVisible);
                 Assert.True(lists[0].ItemCount >= 3);
-                lists[0].SelectedIndex = lists[0].ItemCount - 1;
+                Assert.Equal(T("NatAuto"), lists[0].SelectedItem);
+                Assert.Contains("stun.voipgate.com:3478", lists[0].Items.Cast<string>());
+                lists[0].SelectedIndex = lists[0].Items.IndexOf(T("Custom"));
                 Assert.True(input.IsVisible);
                 input.Text = "bad host:99999";
                 Click("NatStart");

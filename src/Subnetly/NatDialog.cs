@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Sockets;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -11,9 +10,17 @@ public partial class MainWindow
 {
     static string ProtocolName(NatProtocol protocol) => T(protocol == NatProtocol.Rfc3489 ? "Nat3489" : "Nat5780");
 
-    static Control NatResult(NatProtocol protocol, NatReport report)
+    static Control NatResult(StunServer server, NatProtocol protocol, NatReport report)
     {
-        var panel = Stack(Label(ProtocolName(protocol), 15, true));
+        var heading = new DockPanel();
+        var host = Label(server.ToString());
+        host.Margin = new(12, 0, 0, 0);
+        host.Opacity = .76;
+        host.TextAlignment = TextAlignment.Right;
+        ToolTip.SetTip(host, server.ToString());
+        Attach(heading, Label(ProtocolName(protocol), 15, true), Dock.Left);
+        heading.Children.Add(host);
+        var panel = Stack(heading);
         panel.Spacing = 6;
         void Fact(string key, string value, bool bold = false)
         {
@@ -29,7 +36,9 @@ public partial class MainWindow
         if (report.Type != null) Fact("NatType", T($"Nat{report.Type}"), true);
         if (report.Mapping != null) Fact("NatMapping", T($"Nat{report.Mapping}"), true);
         if (report.Filtering != null) Fact("NatFiltering", T($"Nat{report.Filtering}"), true);
-        Fact("NatLocal", report.Local.ToString());
+        if (report.Local != null && report.Mapped != null && report.Type == null && report.Mapping == null)
+            Fact("NatTranslation", T(report.Local.Equals(report.Mapped) ? "NatUnchanged" : "NatTranslated"), true);
+        if (report.Local != null) Fact("NatLocal", report.Local.ToString());
         if (report.Mapped != null) Fact("NatMapped", report.Mapped.ToString());
         if (report.Issue != null)
             panel.Children.Add(new TextBlock { Text = T($"Nat{report.Issue}"), TextWrapping = TextWrapping.Wrap, FontSize = 13 });
@@ -41,7 +50,9 @@ public partial class MainWindow
         test ??= NatTest.Run;
         var server = new ComboBox
         {
-            ItemsSource = StunServer.Presets.Append(T("Custom")).ToArray(),
+            ItemsSource = new[] { T("NatAuto"), T("Custom") }.Concat(StunServer.Presets)
+                .Append("stunserver2025.stunprotocol.org:3478").Distinct().ToArray(),
+            MaxDropDownHeight = 320,
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
@@ -60,7 +71,7 @@ public partial class MainWindow
         var results = Stack();
         var status = new TextBlock { IsVisible = false, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
         var progress = new ProgressBar { Height = 4, IsVisible = false };
-        var note = new TextBlock { Text = T("NatInfo"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = .75 };
+        var note = new TextBlock { Text = T("NatAutoInfo"), TextWrapping = TextWrapping.Wrap, FontSize = 13, Opacity = .75 };
         var body = Stack(choices, custom, note);
         var dialog = Dialog("NatTester", body, 570);
         CancellationTokenSource? running = null;
@@ -85,7 +96,8 @@ public partial class MainWindow
         }
         server.SelectionChanged += (_, _) =>
         {
-            custom.IsVisible = server.SelectedIndex == StunServer.Presets.Length;
+            custom.IsVisible = server.SelectedIndex == 1;
+            note.Text = T(server.SelectedIndex == 0 ? "NatAutoInfo" : "NatInfo");
             Reset();
             if (custom.IsVisible) custom.Focus();
         };
@@ -95,8 +107,9 @@ public partial class MainWindow
         {
             if (running != null) return;
             Reset();
-            var chosen = StunServer.Parse(custom.IsVisible ? Value(custom) : server.SelectedItem as string ?? "");
-            if (chosen == null)
+            var automatic = server.SelectedIndex == 0;
+            var chosen = automatic ? null : StunServer.Parse(custom.IsVisible ? Value(custom) : server.SelectedItem as string ?? "");
+            if (!automatic && chosen == null)
             {
                 Status(T("NatInvalid"));
                 custom.Focus();
@@ -107,36 +120,34 @@ public partial class MainWindow
             var token = source.Token;
             choices.IsEnabled = custom.IsEnabled = start.IsVisible = false;
             cancel.IsVisible = progress.IsIndeterminate = progress.IsVisible = true;
-            Status(T("NatResolving"));
-            IPEndPoint? endpoint = null;
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+            if (automatic) budget.CancelAfter(TimeSpan.FromSeconds(40));
             try
             {
-                using (var dns = CancellationTokenSource.CreateLinkedTokenSource(token))
-                {
-                    dns.CancelAfter(TimeSpan.FromSeconds(5));
-                    endpoint = await chosen.Resolve(dns.Token);
-                }
                 NatProtocol[] protocols = standard.SelectedIndex switch
                 {
                     1 => [NatProtocol.Rfc3489],
                     2 => [NatProtocol.Rfc5780],
                     _ => [NatProtocol.Rfc3489, NatProtocol.Rfc5780]
                 };
-                foreach (var protocol in protocols)
+                var slots = protocols.ToDictionary(p => p, _ => new ContentControl { IsVisible = false });
+                foreach (var slot in slots.Values) results.Children.Add(slot);
+                void Starting(StunServer host, NatProtocol? protocol)
                 {
-                    token.ThrowIfCancellationRequested();
-                    Status(string.Format(T("NatTesting"), ProtocolName(protocol)));
-                    var report = await test(endpoint, protocol, token);
-                    token.ThrowIfCancellationRequested();
-                    results.Children.Add(NatResult(protocol, report));
+                    var stage = protocol == null ? T("NatResolving") : string.Format(T("NatTesting"), ProtocolName(protocol.Value));
+                    Status($"{stage}    {host}");
                 }
+                void Display(StunServer host, NatProtocol protocol, NatReport report)
+                {
+                    var slot = slots[protocol];
+                    slot.Content = NatResult(host, protocol, report);
+                    slot.IsVisible = true;
+                }
+                await NatSession.Run(automatic ? StunServer.Candidates() : [chosen!], protocols, test,
+                    Starting, Display, budget.Token);
                 status.IsVisible = false;
             }
-            catch (OperationCanceledException) { Status(T(token.IsCancellationRequested ? "NatCancelled" : "NatDns")); }
-            catch (Exception ex) when (ex is SocketException or ArgumentException or IOException or NotSupportedException)
-            {
-                Status(T(endpoint == null ? "NatDns" : "NatNetwork"));
-            }
+            catch (OperationCanceledException) { Status(T(token.IsCancellationRequested ? "NatCancelled" : "NatLimit")); }
             finally
             {
                 running = null;
