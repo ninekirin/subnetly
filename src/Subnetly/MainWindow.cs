@@ -10,7 +10,7 @@ namespace Subnetly;
 
 public partial class MainWindow : Window
 {
-    readonly Workspace vm = new();
+    readonly Workspace vm;
     ContentControl center = new();
     ContentControl inspector = new();
     TextBlock footer = Label("");
@@ -20,8 +20,11 @@ public partial class MainWindow : Window
     static readonly IBrush Line = Brush.Parse("#31828DAA");
     static readonly KeyModifiers Mod = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
-    public MainWindow()
+    public MainWindow() : this(new Workspace()) { }
+
+    public MainWindow(Workspace workspace)
     {
+        vm = workspace;
         DataContext = vm;
         Width = 1220; Height = 870; MinWidth = 860; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

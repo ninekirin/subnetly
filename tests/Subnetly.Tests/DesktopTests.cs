@@ -1,0 +1,47 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+
+[assembly: AvaloniaTestApplication(typeof(Subnetly.Tests.DesktopTests))]
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+namespace Subnetly.Tests;
+
+public class DesktopTests
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions());
+
+    [AvaloniaFact]
+    public void EditMatrixAndSwitchToTable()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "ui.subnetly"), true);
+            db.Save(new Subnet(0, "A", "Test", new("192.168.0.0/24")));
+            using var vm = new Workspace(db);
+            var window = new MainWindow(vm);
+            window.Show();
+            IEnumerable<T> Controls<T>() => window.GetLogicalDescendants().OfType<T>();
+            void Click(string key) => Controls<Button>().Single(b => Equals(b.Content, Texts.T(key)))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var grid = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
+            Assert.Equal(256, grid.Children.Count);
+            var cell = grid.Children[5];
+            var point = cell.TranslatePoint(new Point(10, 10), window)!.Value;
+            window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+            window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+            Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
+            Click("Save");
+            Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!)).Host);
+            Click("Table");
+            Assert.True(vm.Table);
+            Assert.Contains(Controls<TextBlock>(), t => t.Text == "192.168.0.5");
+            window.Close();
+        }
+        finally { dir.Delete(true); }
+    }
+}
