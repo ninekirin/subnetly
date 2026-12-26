@@ -85,3 +85,58 @@ public class LocalNetworkTests
         Assert.Equal(old with { Mac = rows[0].Mac }, new Device(rows[0], "Neighbors").Merge(old));
     }
 }
+
+public class CompatibilityTests
+{
+    [Fact]
+    public void RestoreMigratesOnlyTheCopyAndCsvKeepsExtendedMetadata()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var source = Path.Combine(dir.FullName, "archive.subnetly");
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={source};Pooling=False"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = """
+                CREATE TABLE subnets(id INTEGER PRIMARY KEY,folder TEXT,name TEXT,cidr TEXT,gateway TEXT,vlan TEXT,notes TEXT, UNIQUE(folder,cidr));
+                CREATE TABLE entries(subnet INTEGER,ip INTEGER,status INTEGER,host TEXT,mac TEXT,description TEXT,PRIMARY KEY(subnet,ip));
+                PRAGMA application_id=1397637716;
+                INSERT INTO subnets VALUES(1,'A','Office','0.0.0.0/24','','','');
+                INSERT INTO entries VALUES(1,3,1,'device','1234.5678.abcd','');
+                """;
+                cmd.ExecuteNonQuery();
+            }
+            var bytes = File.ReadAllBytes(source);
+            Store.RestoreCopy(source, source + ".copy");
+            Assert.Equal(bytes, File.ReadAllBytes(source));
+            using var db = new Store(source + ".copy");
+            var subnet = Assert.Single(db.Subnets());
+            var record = Assert.Single(db.Entries(subnet));
+            Assert.Equal("12:34:56:78:AB:CD", record.Mac);
+            var updated = record with { Port = "sw1", Extra = Entry.Pack(new() { { "type", "AP" } }) };
+            db.Save(subnet, updated);
+            db.Import(subnet, [record with { Host = "new" }], true);
+            Assert.Equal(updated with { Host = "new" }, Assert.Single(db.Entries(subnet)));
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void EmptySubnetRoundTripsWithoutCustomFields()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(dir.FullName, "plain");
+            using var db = new Store(path, true);
+            db.Save(new(0, "", "", new("1.1.1.1/32")));
+            AddressExport.Save(path + ".xlsx", db);
+            var plan = WorkbookImport.Read(path + ".xlsx");
+            Assert.Empty(plan.Fields);
+            Assert.Empty(Assert.Single(plan.Blocks).Entries);
+        }
+        finally { dir.Delete(true); }
+    }
+}

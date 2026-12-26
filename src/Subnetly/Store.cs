@@ -142,6 +142,25 @@ public sealed partial class Store : IDisposable
         tx.Commit();
     }
 
+    public static void RestoreCopy(string source, string destination)
+    {
+        // Copy before migrating a legacy file. The backup stays byte-for-byte intact.
+        using var original = new SqliteConnection(new SqliteConnectionStringBuilder
+        { DataSource = source, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+        original.Open();
+        using var check = original.CreateCommand();
+        check.CommandText = "PRAGMA application_id";
+        if ((long)check.ExecuteScalar()! != 1397637716) throw new InvalidDataException();
+        var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var target = new Store(temp, true)) original.BackupDatabase(target.db);
+            using (var migrated = new Store(temp)) _ = migrated.Subnets();
+            File.Move(temp, destination);
+        }
+        finally { File.Delete(temp); }
+    }
+
     public void Backup(string path)
     {
         using var target = new Store(path, true);

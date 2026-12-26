@@ -177,7 +177,7 @@ public partial class MainWindow
                 case "New": vm.Open(new Store(path, true)); Build(); break;
                 case "Backup": vm.Data.Backup(path); break;
                 case "Restore":
-                    using (var original = new Store(source!)) original.Backup(path);
+                    Store.RestoreCopy(source!, path);
                     vm.Open(new Store(path)); Build(); break;
                 case "Excel":
                 case "Export":

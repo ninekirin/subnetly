@@ -87,6 +87,7 @@ public partial class MainWindow
             {
                 count++;
                 var kind = Kind(s, entry);
+                var values = entry.Values();
                 int index = Array.IndexOf(names, kind);
                 var label = Label((entry.Address & 255).ToString(), 12, index >= 4);
                 label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -95,13 +96,13 @@ public partial class MainWindow
                     Background = Brush.Parse(Colors[index]),
                     CornerRadius = new(5),
                     Margin = new(1.5),
-                    Child = vm.Table ? TableRow([entry.IP, entry.Host, entry.Mac, T(kind), entry.Port, entry.Description, .. fields.Select(f => entry.Values().GetValueOrDefault(f.Name, ""))]) : label,
+                    Child = vm.Table ? TableRow([entry.IP, entry.Host, entry.Mac, T(kind), entry.Port, entry.Description, .. fields.Select(f => values.GetValueOrDefault(f.Name, ""))]) : label,
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
                 cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
                 cell.PointerExited += (_, _) => cell.BorderBrush = null;
-                ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", entry.Values().Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
+                ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
                 bool editable = n.Contains(entry.Address);
                 cell.Tapped += (_, _) => Inspect(s, entry, false);
                 cell.DoubleTapped += (_, _) => Inspect(s, entry, true);
@@ -180,6 +181,7 @@ public partial class MainWindow
         if (!s.Net.Contains(e.Address)) return;
         var host = Field(panel, "Host", e.Host);
         var mac = Field(panel, "Mac", e.Mac);
+        mac.LostFocus += (_, _) => mac.Text = MacAddress.Normalize(Value(mac));
         var port = Field(panel, "Port", e.Port);
         var values = e.Values();
         var inputs = new Dictionary<string, Func<string>>();

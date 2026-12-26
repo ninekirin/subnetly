@@ -9,6 +9,8 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
+    ScrollViewer? sidebarScroll;
+    Store? shownStore;
     int sort;
     string filterText = "";
     Button undoButton = null!, redoButton = null!;
@@ -74,6 +76,10 @@ public partial class MainWindow
 
     void Sidebar(DockPanel side)
     {
+        bool sameFile = shownStore == vm.Data;
+        var offset = sameFile ? sidebarScroll?.Offset ?? default : default;
+        if (!sameFile) filterText = "";
+        shownStore = vm.Data;
         undoButton = Btn("Undo", () => Step(false));
         redoButton = Btn("Redo", () => Step(true));
         undoButton.Content = "←";
@@ -111,7 +117,10 @@ public partial class MainWindow
         filter.TextChanged += (_, _) => { filterText = Value(filter); Render(); };
         order.SelectionChanged += (_, _) => { if (order.SelectedIndex >= 0) { sort = order.SelectedIndex; Render(); } };
         Attach(side, Stack(Btn("Discover", Discover), Row(undoButton, redoButton, Btn("Fields", Fields)), filter, order));
-        side.Children.Add(new ScrollViewer { Content = list });
+        sidebarScroll = new ScrollViewer { Content = list };
+        var scroll = sidebarScroll;
+        scroll.Loaded += (_, _) => scroll.Offset = offset;
+        side.Children.Add(scroll);
         Render();
     }
 
