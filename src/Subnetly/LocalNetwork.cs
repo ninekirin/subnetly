@@ -15,7 +15,7 @@ public record Device(Entry Entry, string Source, string Service = "")
         return prior with
         {
             Host = prior.Host == "" ? Entry.Host : prior.Host,
-            Mac = prior.Mac == "" ? Entry.Mac : prior.Mac,
+            Mac = Entry.Mac != "" && (Source == "Active" || prior.Mac == "") ? Entry.Mac : prior.Mac,
             Status = prior.Status == State.Available ? State.Assigned : prior.Status
         };
     }
@@ -117,20 +117,36 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
             }
         }
         catch (Exception) when (!token.IsCancellationRequested) { }
+        var result = await CheckKnown(devices, Gateway, Net, async (address, ct) =>
+        {
+            using var ping = new Ping();
+            return (await ping.SendPingAsync(address, 750).WaitAsync(ct)).Status == IPStatus.Success;
+        }, Cache, token);
+        return (result.ToList(), bonjour);
+    }
+
+    internal static async Task<Device[]> CheckKnown(Dictionary<long, Device> devices, string gateway, Network network,
+        Func<IPAddress, CancellationToken, Task<bool>> responds, Func<CancellationToken, Task<string>> readCache,
+        CancellationToken token, bool lookupNames = true)
+    {
+        if (gateway.Length > 0 && network.Contains(Network.Parse(gateway)))
+        {
+            var router = Network.Parse(gateway);
+            devices.TryAdd(router, new Device(new Entry(router, State.Assigned), "Gateway"));
+        }
         var result = devices.Values.OrderBy(d => d.Entry.Address).ToArray();
-        // Confirm known neighbors only. No user-supplied address ranges or ports.
         await Parallel.ForEachAsync(Enumerable.Range(0, result.Length), new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = token }, async (i, ct) =>
         {
             var device = result[i];
-            if (device.Source != "Neighbors") return;
+            if (device.Source == "Local") return;
             var ip = IPAddress.Parse(device.Entry.IP);
             try
             {
-                using var ping = new Ping();
-                if ((await ping.SendPingAsync(ip, 500).WaitAsync(ct)).Status == IPStatus.Success)
-                    device = device with { Source = "Active" };
+                if (await responds(ip, ct)) device = device with { Source = "Active" };
             }
             catch (Exception) when (!ct.IsCancellationRequested) { }
+            result[i] = device;
+            if (!lookupNames || device.Entry.Host.Length > 0) return;
             try
             {
                 var name = (await Dns.GetHostEntryAsync(ip).WaitAsync(TimeSpan.FromSeconds(1), ct)).HostName;
@@ -139,6 +155,19 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
             catch (Exception) when (!ct.IsCancellationRequested) { }
             result[i] = device;
         });
-        return (result.ToList(), bonjour);
+        // ICMP may have populated a previously missing ARP entry.
+        try
+        {
+            var cache = Neighbors(await readCache(token), network).ToLookup(e => e.Address);
+            for (int i = 0; i < result.Length; i++)
+            {
+                var device = result[i];
+                var entry = cache[device.Entry.Address].LastOrDefault();
+                if (entry == null || device.Source == "Local") continue;
+                result[i] = device with { Entry = device.Entry with { Mac = entry.Mac } };
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested) { }
+        return result;
     }
 }

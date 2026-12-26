@@ -68,7 +68,12 @@ public partial class MainWindow
                 foreach (var device in result.Devices)
                 {
                     var e = device.Entry;
-                    var check = new CheckBox { Content = Label($"{e.IP}     {e.Mac}     {e.Host}    ·    {T(device.Source)}"), IsChecked = device.Source != "Neighbors" };
+                    var router = e.IP == networks[adapters.SelectedIndex].Gateway && device.Source != "Gateway" ? T("Gateway") : "";
+                    var check = new CheckBox
+                    {
+                        Content = Label($"{e.IP}     {e.Mac}     {e.Host}    ·    {router}  {T(device.Source)}"),
+                        IsChecked = device.Source is "Active" or "Bonjour" or "Local"
+                    };
                     if (device.Service != "") ToolTip.SetTip(check, device.Service);
                     selected.Add((check, device)); devices.Children.Add(check);
                 }

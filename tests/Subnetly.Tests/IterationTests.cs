@@ -197,3 +197,26 @@ public class ParameterEditingTests
         finally { dir.Delete(true); }
     }
 }
+
+public class GatewayTests
+{
+    [Fact]
+    public async Task RespondingGatewayUsesFreshArpWhenSaved()
+    {
+        var network = new Network("192.168.1.0/24");
+        bool responded = false;
+        var devices = await LocalNetwork.CheckKnown([], "192.168.1.1", network,
+            (ip, _) => Task.FromResult(responded = ip.ToString() == "192.168.1.1"),
+            _ => Task.FromResult(responded ? "? (192.168.1.1) at a:b:c:d:e:f on en0" : ""),
+            CancellationToken.None, lookupNames: false);
+        Assert.Equal("Active", Assert.Single(devices).Source);
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "gateway.subnetly"), true);
+            var s = db.ApplyDevices(new(0, "", "", network, "192.168.1.1"), devices);
+            Assert.Equal("0A:0B:0C:0D:0E:0F", Assert.Single(db.Entries(s)).Mac);
+        }
+        finally { dir.Delete(true); }
+    }
+}
