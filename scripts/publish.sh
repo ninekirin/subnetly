@@ -7,7 +7,18 @@ for rid do
         osx-arm64|osx-x64|win-arm64|win-x64|linux-arm64|linux-x64) ;;
         *) exit 2 ;;
     esac
-    out="artifacts/0.1.0/$rid"
+done
+
+version=$(dotnet msbuild src/Subnetly/Subnetly.csproj -getProperty:Version | tr -d '\r')
+case "$version" in ''|.*|*[!0-9a-zA-Z.+-]*) exit 2 ;; esac
+mkdir -p artifacts
+stage=$(mktemp -d artifacts/.publish.XXXXXXXX)
+trap 'if [ -d "$stage/previous" ] && [ ! -e "$dest" ]; then mv "$stage/previous" "$dest" || exit 1; fi; rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Finish all requested builds before replacing any installed output.
+for rid do
+    out="$stage/$rid"
     case "$rid" in
         osx-*)
             mkdir -p "$out/Subnetly.app/Contents/Resources"
@@ -16,11 +27,42 @@ for rid do
             out="$out/Subnetly.app/Contents/MacOS";;
     esac
     dotnet publish src/Subnetly -c Release -r "$rid" --self-contained true -p:DebugType=None -o "$out"
+    test -s "$out/Subnetly.dll"
     case "$rid" in
-        win-*) ;;
+        win-*) test -s "$out/Subnetly.exe";;
         *) chmod +x "$out/Subnetly";;
     esac
     if [ "$(uname)" = Darwin ]; then
-        case "$rid" in osx-*) codesign --force --deep --sign - "artifacts/0.1.0/$rid/Subnetly.app";; esac
+        case "$rid" in osx-*)
+            codesign --force --deep --sign - "$stage/$rid/Subnetly.app"
+            codesign --verify --deep --strict "$stage/$rid/Subnetly.app";;
+        esac
     fi
+    touch "$stage/$rid/.release-subnetly"
+done
+
+target="artifacts/$version"
+test ! -L "$target"
+mkdir -p "$target"
+for rid do
+    dest="$target/$rid"
+    if [ -e "$dest" ]; then
+        test ! -L "$dest"
+        test -z "$(find "$dest" -iname '*.subnetly*' -print -quit)"
+        mv "$dest" "$stage/previous"
+    fi
+    if ! mv "$stage/$rid" "$dest"; then
+        if [ -d "$stage/previous" ]; then mv "$stage/previous" "$dest"; fi
+        exit 1
+    fi
+    rm -rf "$stage/previous"
+    # Only prune this platform in older, script-managed releases.
+    for old in artifacts/[0-9]*; do
+        [ "$old" != "$target" ] && [ ! -L "$old" ] && [ ! -L "$old/$rid" ] || continue
+        [ -f "$old/$rid/.release-subnetly" ] || continue
+        [ -z "$(find "$old/$rid" -iname '*.subnetly*' -print -quit)" ] || continue
+        rm -rf "$old/$rid"
+        rm -f "$old/.DS_Store"
+        rmdir "$old" 2>/dev/null || true
+    done
 done

@@ -63,3 +63,5 @@ dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artif
 | linux-arm64、linux-x64 | ./Subnetly |
 
 复制完整目标目录，无需额外安装 .NET Runtime。在 macOS 构建时脚本使用本地 ad hoc 签名，公开分发前另行完成 Developer ID 签名与公证。
+
+发布脚本按项目版本生成目录。所有指定平台构建通过后，脚本替换对应平台的旧产物并清理以前由该脚本生成的同平台版本。请将数据文件保存在发布目录之外。

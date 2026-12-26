@@ -7,3 +7,5 @@ Use .NET 10, C# 14, Avalonia, CommunityToolkit.Mvvm and Microsoft.Data.Sqlite. K
 - Add UI strings to Resources/strings.txt with columns key, en-US, zh-CN, zh-HK, zh-TW separated by pipes. Keep CSV headers and enum values stable on disk. Verify runtime locale changes and English fallback.
 - Run dotnet format whitespace, then scripts/build.sh. Use scripts/publish.sh for self-contained builds. Synchronize version changes in the project, About, plist, publish path and README.
 - Work on main unless directed otherwise. Commit each verified feature separately. Preserve user edits, avoid global Git changes and never push without authorization.
+
+- Keep only the latest successful artifacts per target. Clean temporary build outputs after verification and preserve user databases.
