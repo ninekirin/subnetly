@@ -1,0 +1,167 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Platform.Storage;
+using System.Globalization;
+using static Subnetly.Texts;
+using static Subnetly.Network;
+
+namespace Subnetly;
+
+public partial class MainWindow
+{
+    static Window Dialog(string key, Control body, int width = 410)
+    {
+        var w = new Window
+        {
+            Title = T(key),
+            Width = width,
+            SizeToContent = SizeToContent.Height,
+            MaxHeight = 760,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new ScrollViewer { Content = new Border { Padding = new Thickness(22), Child = body } }
+        };
+        w.KeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); };
+        return w;
+    }
+
+    static async void Error(Window owner, Exception ex)
+    {
+        var msg = Label(T(ex is FormatException ? "Invalid" : "Error"));
+        msg.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        var panel = Stack(msg);
+        var d = Dialog("SubnetlyTitle", panel);
+        panel.Children.Add(Btn("Close", d.Close));
+        await d.ShowDialog(owner);
+    }
+
+    void Form(string key, StackPanel body, Action apply, string submit = "Save")
+    {
+        var d = Dialog(key, body);
+        var save = Btn(submit, () =>
+        {
+            try { apply(); d.Close(); Build(); }
+            catch (Exception ex) { Error(d, ex); }
+        }, true);
+        save.IsDefault = true;
+        body.Children.Add(Row(Btn("Cancel", d.Close), save));
+        _ = d.ShowDialog(this);
+    }
+
+    static TextBox Field(StackPanel panel, string key, string value = "")
+    {
+        var input = new TextBox { Text = value };
+        panel.Children.Add(Label(T(key)));
+        panel.Children.Add(input);
+        return input;
+    }
+
+    static string Value(TextBox b) => b.Text?.Trim() ?? "";
+
+    void SubnetForm(Subnet? s)
+    {
+        var body = Stack();
+        var group = Field(body, "Group", s?.Folder ?? vm.Current?.Folder ?? "");
+        var name = Field(body, "Name", s?.Name ?? "");
+        var cidr = Field(body, "Cidr", s?.Net.ToString() ?? "");
+        var gateway = Field(body, "Gateway", s?.Gateway ?? "");
+        var vlan = Field(body, "Vlan", s?.Vlan ?? "");
+        var notes = Field(body, "Notes", s?.Notes ?? "");
+        Form(s == null ? "Add" : "Edit", body, () =>
+        {
+            var item = new Subnet(s?.Id ?? 0, Value(group), Value(name), new(Value(cidr)), Value(gateway), Value(vlan), Value(notes));
+            vm.Select(item with { Id = vm.Data.Save(item) });
+        });
+    }
+
+    void DeleteSubnet(Subnet s) => Form("Delete", Stack(Label(s.Net.ToString(), 18, true), Label(T("Confirm"))),
+        () => { vm.Data.Delete(s); vm.Select(vm.Data.Subnets().FirstOrDefault()); }, "Delete");
+
+    void Settings()
+    {
+        var languages = new ComboBox
+        {
+            ItemsSource = new[] { T("System") }.Concat(Languages.Select(l => CultureInfo.GetCultureInfo(l).NativeName)).ToArray(),
+            SelectedIndex = Array.IndexOf(Languages, vm.Options.Language) + 1
+        };
+        var theme = new ComboBox { ItemsSource = new[] { T("System"), T("Light"), T("Dark") }, SelectedIndex = vm.Options.Theme };
+        Form("Settings", Stack(Label(T("Language")), languages, Label(T("Theme")), theme),
+            () => vm.Configure(languages.SelectedIndex <= 0 ? "" : Languages[languages.SelectedIndex - 1], theme.SelectedIndex));
+    }
+
+    void About()
+    {
+        var body = Stack(Label("Subnetly   0.1.0", 22, true), Label(T("Tag")), Label(T("Brand")));
+        var d = Dialog("About", body);
+        body.Children.Add(Btn("Close", d.Close));
+        _ = d.ShowDialog(this);
+    }
+
+    void Calculator()
+    {
+        var body = Stack();
+        var input = Field(body, "Cidr", vm.Current?.Net.ToString() ?? "");
+        var results = Stack();
+        body.Children.Add(results);
+        void Update()
+        {
+            results.Children.Clear();
+            if (Value(input) == "") return;
+            try
+            {
+                var n = new Network(Value(input));
+                var keys = new[] { "Network", "Mask", "Wildcard", "Broadcast", "First", "Last", "Total", "Usable" };
+                string[] values = [Ip(n.Start), Ip(n.Mask), Ip(n.Total - 1), Ip(n.End), Ip(n.First), Ip(n.Last), n.Total.ToString(), n.Usable.ToString()];
+                for (int i = 0; i < keys.Length; i++)
+                    results.Children.Add(Row(new TextBlock { Text = T(keys[i]), Width = 150 }, new SelectableTextBlock { Text = values[i] }));
+            }
+            catch (FormatException) { results.Children.Add(Label(T("Invalid"))); }
+        }
+        input.TextChanged += (_, _) => Update();
+        Update();
+        _ = Dialog("Calc", body).ShowDialog(this);
+    }
+
+    async void FileAction(string key)
+    {
+        try
+        {
+            var csv = key is "Import" or "Export";
+            var ext = csv ? "csv" : "subnetly";
+            var type = new FilePickerFileType(ext) { Patterns = [$"*.{ext}"] };
+            string? source = null;
+            if (key is "Open" or "Import" or "Restore")
+            {
+                var pick = await StorageProvider.OpenFilePickerAsync(new() { Title = T(key), FileTypeFilter = [type] });
+                source = pick.FirstOrDefault()?.TryGetLocalPath();
+                if (source == null) return;
+                if (key == "Open") { vm.Open(new Store(source)); Build(); return; }
+                if (key == "Import")
+                {
+                    using var reader = File.OpenText(source);
+                    vm.Data.Import(vm.Current!, Csv.Read(reader));
+                    Build();
+                    return;
+                }
+            }
+            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = T(key), DefaultExtension = ext, FileTypeChoices = [type] });
+            var path = file?.TryGetLocalPath();
+            if (path == null) return;
+            switch (key)
+            {
+                case "New": vm.Open(new Store(path, true)); Build(); break;
+                case "Backup": vm.Data.Backup(path); break;
+                case "Restore":
+                    using (var original = new Store(source!)) original.Backup(path);
+                    vm.Open(new Store(path)); Build(); break;
+                case "Export":
+                    if (!path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) throw new FormatException();
+                    using (var output = new StreamWriter(path, false, new System.Text.UTF8Encoding(true)))
+                        Csv.Write(output, vm.Data.Entries(vm.Current!));
+                    break;
+            }
+        }
+        catch (Exception ex) { Error(this, ex); }
+    }
+}

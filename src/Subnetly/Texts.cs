@@ -4,11 +4,11 @@ namespace Subnetly;
 
 public static class Texts
 {
-    private static readonly Dictionary<string,string[]> Rows = Load();
+    private static readonly Dictionary<string, string[]> Rows = Load();
     public static string[] Languages => Rows["key"].Skip(1).ToArray();
     public static string Language { get; set; } = "";
 
-    private static Dictionary<string,string[]> Load()
+    private static Dictionary<string, string[]> Load()
     {
         using var reader = new StreamReader(typeof(Texts).Assembly.GetManifestResourceStream("Subnetly.Resources.strings.txt")!);
         return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)

@@ -5,9 +5,9 @@ public sealed class Network
     public static long Parse(string ip)
     {
         var bytes = ip.Split('.');
-        if (bytes.Length != 4 || bytes.Any(b => !byte.TryParse(b, System.Globalization.NumberStyles.None, null, out _) || b.Length > 1 && b[0]=='0'))
+        if (bytes.Length != 4 || bytes.Any(b => !byte.TryParse(b, System.Globalization.NumberStyles.None, null, out _) || b.Length > 1 && b[0] == '0'))
             throw new FormatException();
-        return bytes.Aggregate(0L, (n,b) => n * 256 + byte.Parse(b));
+        return bytes.Aggregate(0L, (n, b) => n * 256 + byte.Parse(b));
     }
 
     public static string Ip(long n) => $"{n >> 24}.{n >> 16 & 255}.{n >> 8 & 255}.{n & 255}";
