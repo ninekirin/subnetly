@@ -100,6 +100,14 @@ public class ExternalSheetTests
             Assert.Equal(3, plan.Count);
             Assert.Equal(1, plan.Skipped);
             Assert.Equal("B", Assert.Single(plan.Blocks).Subnet.Name);
+            Assert.Equal("Test", plan.Blocks.Single().Subnet.Folder);
+            var grouped = WorkbookImport.Read(path, nameColumn: "Equipment IP", groupColumn: "Network Switch");
+            Assert.Equal(2, grouped.Blocks.Count());
+            Assert.Equal(2, grouped.Blocks.Single(b => b.Subnet.Folder == "B").Entries.Count);
+            Assert.Equal("10.1.2.1", grouped.Blocks.Single(b => b.Subnet.Folder == "A").Subnet.Name);
+            grouped.Create(path + ".subnetly");
+            using var imported = new Store(path + ".subnetly");
+            Assert.Equal(new[] { "A", "B" }, imported.Subnets().Select(s => s.Folder));
         }
         finally { dir.Delete(true); }
     }

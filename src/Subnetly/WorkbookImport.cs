@@ -10,7 +10,8 @@ public sealed class WorkbookImport
     public sealed record Block(Subnet Subnet, List<Entry> Entries);
     readonly Dictionary<(string, string), Block> blocks = [];
     readonly Dictionary<string, Parameter> fields = new(StringComparer.OrdinalIgnoreCase);
-    readonly Dictionary<(string, long), int> occurrences = [];
+    readonly HashSet<(string, long)> occupied = [];
+    readonly List<(string Group, Entry Item)> automatic = [];
     readonly HashSet<string> nativeFields = [];
     public IEnumerable<Block> Blocks => blocks.Values;
     public IEnumerable<Parameter> Fields => fields.Values;
@@ -21,7 +22,7 @@ public sealed class WorkbookImport
     public bool Inferred { get; private set; }
     public int Count => Blocks.Sum(b => b.Entries.Count);
 
-    public static WorkbookImport Read(string path, int prefix = -1, string? nameColumn = null)
+    public static WorkbookImport Read(string path, int prefix = -1, string? nameColumn = null, string? groupColumn = null)
     {
         if (prefix is < -1 or > 32) throw new FormatException();
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -48,9 +49,14 @@ public sealed class WorkbookImport
                     break;
                 case AddressExport.Signature: plan.ReadBlock(first, Remaining()); break;
                 case AddressExport.FieldSignature: plan.ReadOptions(Remaining()); break;
-                default: plan.Infer(reader.Name, Remaining().Prepend(first), prefix, nameColumn); break;
+                default: plan.Infer(reader.Name, Remaining().Prepend(first), prefix, nameColumn, groupColumn); break;
             }
         } while (reader.NextResult());
+        foreach (var batch in plan.automatic.GroupBy(e => e.Group))
+            foreach (var subnet in Aggregate(batch.Select(e => e.Item)))
+                foreach (var entry in subnet.Entries) plan.Add(batch.Key, subnet.Net, entry);
+        plan.automatic.Clear();
+        plan.occupied.Clear();
         if (plan.blocks.Count == 0 || plan.nativeFields.Any(f => !plan.fields.ContainsKey(f))) throw new FormatException();
         foreach (var (key, block) in plan.blocks.ToArray())
         {
@@ -130,7 +136,7 @@ public sealed class WorkbookImport
         return -1;
     }
 
-    void Infer(string sheet, IEnumerable<string[]> rows, int prefix, string? nameColumn)
+    void Infer(string sheet, IEnumerable<string[]> rows, int prefix, string? nameColumn, string? groupColumn)
     {
         if (sheet.EndsWith("清单") || sheet.EndsWith("清單"))
         {
@@ -139,9 +145,8 @@ public sealed class WorkbookImport
             if (name != "" && options.Length > 0) fields[name] = new(name, options);
             return;
         }
-        List<(string Group, Entry Item)> automatic = [];
         string[]? header = null;
-        int naming = -1;
+        int naming = -1, grouping = -1;
         int ip = -1, mac = -1, host = -1, port = -1, note = -1, status = -1, cidr = -1;
         Dictionary<int, string> extras = [];
         foreach (var row in rows)
@@ -152,9 +157,16 @@ public sealed class WorkbookImport
                 ip = Match(cols, IpNames);
                 if (ip < 0) continue;
                 header = row;
-                foreach (var title in row.Select(v => v.Trim()).Where(v => v.Length > 0))
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < row.Length; i++)
+                {
+                    var title = row[i].Trim();
+                    if (title.Length == 0 || !seen.Add(title))
+                        title = $"[{AddressExport.ColumnName(i)}] {title}".TrimEnd();
                     NameColumns.Add(title);
-                naming = Array.FindIndex(row, v => v.Trim().Equals(nameColumn, StringComparison.OrdinalIgnoreCase));
+                    if (title.Equals(nameColumn, StringComparison.OrdinalIgnoreCase)) naming = i;
+                    if (title.Equals(groupColumn, StringComparison.OrdinalIgnoreCase)) grouping = i;
+                }
                 host = Match(cols, "hostname", "计算机名", "主机名", "主機名稱", "设备名称", "電腦名稱", "设备名", "host", "name");
                 mac = Match(cols, "绑定mac", "綁定mac", "mac地址", "mac位址", "macaddress", "mac", "物理地址");
                 port = Match(cols, "交换机端口", "交換器連接埠", "端口", "switchport", "port", "接口");
@@ -180,10 +192,12 @@ public sealed class WorkbookImport
                 var mask = parts.Length == 2 ? parts[1] : At(row, cidr).Trim();
                 var net = Resolve(address, mask, Math.Max(0, prefix));
                 if (mask == "") Inferred = true;
-                int repeat = occurrences.GetValueOrDefault((sheet, address));
-                occurrences[(sheet, address)] = repeat + 1;
-                if (repeat > 0) Duplicates++;
-                string group = repeat == 0 ? sheet : $"{sheet} ({repeat + 1})";
+                var source = At(row, grouping).Trim();
+                if (source.Length == 0) source = sheet;
+                var group = source;
+                int repeat = 1;
+                while (!occupied.Add((group, address))) group = $"{source} ({++repeat})";
+                if (repeat > 1) Duplicates++;
                 var values = extras.Where(p => At(row, p.Key) != "").ToDictionary(p => p.Value, p => row[p.Key]);
                 if (status >= 0 && At(row, status) != "" && !Enum.GetNames<State>().Any(k => Texts.IsTranslation(k, At(row, status))))
                 {
@@ -198,9 +212,6 @@ public sealed class WorkbookImport
             }
             catch (FormatException) { Skipped++; }
         }
-        foreach (var batch in automatic.GroupBy(e => e.Group))
-            foreach (var subnet in Aggregate(batch.Select(e => e.Item)))
-                foreach (var entry in subnet.Entries) Add(batch.Key, subnet.Net, entry);
     }
 
     void Add(string group, Network net, Entry entry)

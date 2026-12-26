@@ -33,7 +33,7 @@ public static class AddressExport
     internal const string Signature = "Subnetly/1";
     internal const string FieldSignature = "Subnetly/Fields/1";
 
-    static string ColumnName(int index)
+    internal static string ColumnName(int index)
     {
         var result = "";
         for (int n = index + 1; n > 0; n = (n - 1) / 26) result = (char)('A' + (n - 1) % 26) + result;

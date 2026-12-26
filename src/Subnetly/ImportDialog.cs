@@ -22,7 +22,12 @@ public partial class MainWindow
         var prefix = Field(body, "Prefix", "24");
         prefix.IsEnabled = false;
         var names = new ComboBox { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-        var naming = Stack(Label(T("NameFrom")), names);
+        var groups = new ComboBox { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+        var naming = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 12 };
+        naming.Children.Add(Stack(Label(T("GroupFrom")), groups));
+        var nameSelection = Stack(Label(T("NameFrom")), names);
+        Grid.SetColumn(nameSelection, 1);
+        naming.Children.Add(nameSelection);
         naming.IsVisible = false;
         body.Children.Add(naming);
         var summary = Stack();
@@ -46,10 +51,14 @@ public partial class MainWindow
                 await Task.Delay(200);
                 if (request != version) return;
                 var nameColumn = names.SelectedIndex > 0 ? names.SelectedItem as string : null;
-                var result = await Task.Run(() => WorkbookImport.Read(input, bits, nameColumn));
+                var groupColumn = groups.SelectedIndex > 0 ? groups.SelectedItem as string : null;
+                var result = await Task.Run(() => WorkbookImport.Read(input, bits, nameColumn, groupColumn));
                 if (request != version) return;
                 if (plan == null && result.NameColumns.Count > 0)
                 {
+                    groups.ItemsSource = result.NameColumns.Prepend(T("SheetName")).ToArray();
+                    groups.SelectedIndex = 0;
+                    groups.SelectionChanged += async (_, _) => await Preview();
                     names.ItemsSource = result.NameColumns.Prepend(T("Unnamed")).ToArray();
                     names.SelectedIndex = 0;
                     names.SelectionChanged += async (_, _) => await Preview();

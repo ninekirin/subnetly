@@ -161,3 +161,5 @@ AssociateWindows|Keep the application folder in a permanent location. Right-clic
 AssociateLinux|Keep the application folder in a permanent location. Set this copy as the default for your account using the included register-subnetly.sh script. Requires shared-mime-info and xdg-utils.|将应用文件夹放在固定位置。使用随附的 register-subnetly.sh 将当前版本设为本用户的默认应用。需要 shared-mime-info 和 xdg-utils。|將應用程式資料夾放在固定位置。使用隨附的 register-subnetly.sh 為目前使用者設定預設應用程式。需要 shared-mime-info 和 xdg-utils。|將應用程式資料夾放在固定位置。使用隨附的 register-subnetly.sh 為目前使用者設定預設應用程式。需要 shared-mime-info 和 xdg-utils。
 SetDefault|Set as default|设为默认应用|設為預設應用程式|設為預設應用程式
 Associated|Default app updated.|默认应用已更新。|已更新預設應用程式。|已更新預設應用程式。
+GroupFrom|Group name source|分组名称来源列|群組名稱來源欄|群組名稱來源欄
+SheetName|Worksheet name (default)|工作表名（默认）|工作表名稱（預設）|工作表名稱（預設）
