@@ -54,9 +54,9 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
         return Parse(json.RootElement, $"{os}-{arch}", Current);
     }, token);
 
-    internal async Task<string> Install(string folder, bool useSystemProxy, CancellationToken token)
+    internal async Task Install(bool useSystemProxy, IProgress<double> progress, CancellationToken token)
     {
-        var stage = Directory.CreateDirectory(Path.Combine(folder, $".subnetly-{Guid.NewGuid():N}"));
+        var stage = UpdateInstaller.CreateStage();
         try
         {
             var archive = Path.Combine(stage.FullName, "update.zip");
@@ -65,9 +65,8 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
             response.EnsureSuccessStatusCode();
             await using (var input = await response.Content.ReadAsStreamAsync(token))
             await using (var output = File.Create(archive))
-                await CopyVerified(input, output, token);
+                await CopyVerified(input, output, token, progress);
 
-            var target = Path.Combine(folder, $"Subnetly-{Version}-{Rid}");
             var extracted = Path.Combine(stage.FullName, "package");
             var mac = Rid.StartsWith("osx-", StringComparison.Ordinal);
             var entry = mac ? "Subnetly.app" : OperatingSystem.IsWindows() ? "Subnetly.exe" : "Subnetly";
@@ -90,12 +89,10 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
                     var exe = Path.Combine(bin, "Subnetly");
                     File.SetUnixFileMode(exe, File.GetUnixFileMode(exe) | UnixFileMode.UserExecute);
                 }
-                token.ThrowIfCancellationRequested();
-                Directory.Move(extracted, target);
             }, token);
-            return Path.Combine(target, entry);
+            await UpdateInstaller.Start(stage, token);
         }
-        finally { stage.Delete(true); }
+        catch { UpdateInstaller.Discard(stage); throw; }
     }
 
     static void RunTool(string path, params string[] arguments)
@@ -107,18 +104,20 @@ internal sealed record ReleaseUpdate(Version Version, string Rid, Uri Download, 
         if (process.ExitCode != 0) throw new InvalidDataException();
     }
 
-    internal async Task CopyVerified(Stream input, Stream output, CancellationToken token)
+    internal async Task CopyVerified(Stream input, Stream output, CancellationToken token, IProgress<double>? progress = null)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[81920];
         long count = 0;
-        int read;
+        int read, lastPercent = -1;
         while ((read = await input.ReadAsync(buffer, token)) > 0)
         {
             count += read;
             if (count > Size) throw new InvalidDataException();
             hash.AppendData(buffer, 0, read);
             await output.WriteAsync(buffer.AsMemory(0, read), token);
+            var percent = (int)(count * 100 / Size);
+            if (percent != lastPercent) progress?.Report(lastPercent = percent);
         }
         if (count != Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(Digest, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();

@@ -1,13 +1,20 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using static Subnetly.Texts;
 
 namespace Subnetly;
 
 public partial class MainWindow
 {
+    internal async void ReportFailedUpdate()
+    {
+        var body = Stack(new TextBlock { Text = T("InstallFailed"), TextWrapping = TextWrapping.Wrap });
+        var dialog = Dialog("CheckUpdates", body);
+        body.Children.Add(Btn("Close", dialog.Close));
+        await dialog.ShowDialog(this);
+    }
+
     CancellationTokenSource? backgroundCheck;
 
     internal async Task CheckUpdates(bool automatic)
@@ -99,36 +106,25 @@ public partial class MainWindow
             try { Process.Start(new ProcessStartInfo(ReleaseUpdate.ReleasePage) { UseShellExecute = true }); }
             catch (Exception ex) { Error(dialog, ex); }
         });
-        string? installed = null;
-
         install.Click += async (_, _) =>
         {
             if (update == null) return;
             var token = cancel.Token;
-            proxy.IsEnabled = retry.IsEnabled = false;
+            proxy.IsEnabled = retry.IsEnabled = install.IsEnabled = false;
             try
             {
-                if (installed != null)
-                {
-                    var start = OperatingSystem.IsMacOS()
-                        ? new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-n", installed } }
-                        : new ProcessStartInfo(installed) { UseShellExecute = true };
-                    Process.Start(start);
-                    dialog.Close();
-                    Close();
-                    return;
-                }
-                var folders = await dialog.StorageProvider.OpenFolderPickerAsync(new() { Title = T("InstallFolder") });
-                if (folders.FirstOrDefault()?.TryGetLocalPath() is not string folder) return;
-                install.IsEnabled = false;
+                progress.Value = 0;
+                progress.IsIndeterminate = false;
                 progress.IsVisible = true;
                 message.Text = T("Downloading");
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
                 limit.CancelAfter(TimeSpan.FromMinutes(10));
-                installed = await update.Install(folder, proxy.SelectedIndex == 0, limit.Token);
-                if (token.IsCancellationRequested) return;
-                message.Text = $"{T("Installed")}\n{installed}";
-                install.Content = T("LaunchNew");
+                var report = new Progress<double>(value => progress.Value = value);
+                var useProxy = proxy.SelectedIndex == 0;
+                var release = update;
+                await Task.Run(() => release.Install(useProxy, report, limit.Token));
+                if (dialog.IsVisible) dialog.Close();
+                Close();
             }
             catch (Exception)
             {
@@ -137,6 +133,7 @@ public partial class MainWindow
             finally
             {
                 progress.IsVisible = false;
+                progress.IsIndeterminate = true;
                 proxy.IsEnabled = retry.IsEnabled = install.IsEnabled = true;
             }
         };

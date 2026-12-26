@@ -12,8 +12,16 @@ namespace Subnetly;
 public class App : Application
 {
     [STAThread]
-    public static void Main(string[] args) =>
+    public static void Main(string[] args)
+    {
+        if (args is ["--apply-update", var pid] && int.TryParse(pid, out var parent))
+        {
+            UpdateInstaller.Apply(parent);
+            return;
+        }
+        UpdateInstaller.CleanupStage();
         AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+    }
 
     public override void Initialize()
     {
@@ -72,7 +80,8 @@ public class App : Application
                 {
                     started = true;
                     await window.StartAsync(pending);
-                    await window.CheckUpdates(true);
+                    if (desktop.Args is ["--update-failed"]) window.ReportFailedUpdate();
+                    else await window.CheckUpdates(true);
                 }, DispatcherPriority.Background);
             };
         }
