@@ -113,15 +113,18 @@ public partial class MainWindow
         }
         table.SelectionChanged += (_, _) => { UpdateSelection(); if (table.SelectedItems.Count != 1) inspector.Content = null; };
         UpdateSelection();
-        table.Tapped += (_, e) =>
+        void Activate(object? source, bool open)
         {
-            if (e.Source is Control c && c.FindAncestorOfType<DataGridRow>()?.DataContext is AddressRow r && table.SelectedItems.Count == 1)
-                Inspect(subnet, r.Item, false);
-        };
-        table.DoubleTapped += (_, e) =>
-        {
-            if (e.Source is Control c && c.FindAncestorOfType<DataGridRow>()?.DataContext is AddressRow r) Inspect(subnet, r.Item, true);
-        };
+            if (!open && inspector.Content == null) return;
+            if (source is not Control c || c.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
+                table.SelectedItems.Count > 1) return;
+            if (inspector.Content == null || editingAddress != row.Item.Address)
+                Inspect(subnet, row.Item, false);
+            if (table.CurrentColumn is { } column && indices.TryGetValue(column, out int index))
+                FocusField(index);
+        }
+        table.Tapped += (_, e) => Activate(e.Source, false);
+        table.DoubleTapped += (_, e) => Activate(e.Source, true);
         table.LoadingRow += (_, e) =>
         {
             if (e.Row.DataContext is not AddressRow r) return;

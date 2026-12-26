@@ -88,6 +88,7 @@ public partial class MainWindow
             }
             var grid = new Grid { ColumnDefinitions = new(string.Join(',', Enumerable.Repeat("*", 16))) };
             for (int i = 0; i < Math.Min(16, (n.Total + 15) / 16); i++) grid.RowDefinitions.Add(new RowDefinition(32, GridUnitType.Pixel));
+            Button? selectedCell = null;
             int count = 0;
             foreach (var entry in vm.Visible())
             {
@@ -113,10 +114,16 @@ public partial class MainWindow
                     BorderThickness = new(1)
                 };
                 cell.PointerEntered += (_, _) => cell.BorderBrush = Accent;
-                cell.PointerExited += (_, _) => cell.BorderBrush = null;
+                cell.PointerExited += (_, _) => cell.BorderBrush = selectedCell == cell ? Accent : null;
                 ToolTip.SetTip(cell, string.Join("\n", new[] { entry.IP, T(kind), entry.Host, entry.Mac, entry.Port, entry.Description, string.Join("\n", values.Select(pair => $"{pair.Key}  {pair.Value}")) }.Where(t => t != "")));
                 bool editable = n.Contains(entry.Address);
-                cell.Click += (_, _) => Inspect(s, entry, false);
+                cell.Click += (_, _) =>
+                {
+                    if (selectedCell != null) selectedCell.BorderBrush = null;
+                    selectedCell = cell;
+                    cell.BorderBrush = Accent;
+                    if (inspector.Content != null && editingAddress != entry.Address) Inspect(s, entry, false);
+                };
                 cell.DoubleTapped += (_, _) => Inspect(s, entry, true);
                 var menu = new ContextMenu();
                 foreach (string key in new[] { "Copy", "Edit", "Release" })
@@ -220,12 +227,26 @@ public partial class MainWindow
         catch (Exception ex) { Error(this, ex); }
     }
 
+    readonly List<Control> editorFields = [];
+    void FocusField(int index)
+    {
+        if (index >= editorFields.Count) return;
+        var field = editorFields[index];
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (inspector.Content == null || !editorFields.Contains(field)) return;
+            field.Focus();
+            field.BringIntoView();
+        }, Avalonia.Threading.DispatcherPriority.Input);
+    }
+
     long editingAddress;
     ScrollViewer? editorScroll;
     double inspectorWidth = 300;
 
     void Inspect(Subnet s, Entry e, bool focus)
     {
+        editorFields.Clear();
         editingAddress = e.Address;
         saveEditor = null;
         void CloseEditor() => inspector.Content = null;
@@ -272,8 +293,8 @@ public partial class MainWindow
         frame.Children.Add(Box(layout));
         inspector.Content = frame;
         if (!s.Net.Contains(e.Address)) return;
-        var host = Field(panel, "Host", e.Host);
         var mac = Field(panel, "Mac", e.Mac);
+        var host = Field(panel, "Host", e.Host);
         mac.LostFocus += (_, _) => mac.Text = MacAddress.Normalize(Value(mac));
         var port = Field(panel, "Port", e.Port);
         var values = e.Values();
@@ -285,6 +306,7 @@ public partial class MainWindow
             {
                 var box = new TextBox { Text = previous };
                 panel.Children.Add(Label(field.Name));
+                editorFields.Add(box);
                 panel.Children.Add(box);
                 inputs[field.Name] = () => Value(box);
             }
@@ -293,6 +315,7 @@ public partial class MainWindow
                 var choices = field.Options.Prepend("").Append(previous).Distinct().ToArray();
                 var combo = new ComboBox { ItemsSource = choices, SelectedIndex = Array.IndexOf(choices, previous), HorizontalAlignment = HorizontalAlignment.Stretch };
                 panel.Children.Add(Label(field.Name));
+                editorFields.Add(combo);
                 panel.Children.Add(combo);
                 inputs[field.Name] = () => combo.SelectedItem?.ToString() ?? "";
             }
@@ -326,7 +349,9 @@ public partial class MainWindow
             button.Padding = new(2, 4);
             actions.Children.Add(button);
         }
-        if (focus) host.Focus();
+        // The IP is read-only, so its column focuses the first editable field.
+        editorFields.InsertRange(0, [mac, mac, host, state, port, notes]);
+        if (focus) FocusField(1);
     }
 }
 
