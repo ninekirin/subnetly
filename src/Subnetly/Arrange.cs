@@ -150,9 +150,17 @@ public partial class MainWindow
             name.TextChanged += (_, _) =>
             {
                 draft.Name = Value(name);
-                labels[draft].Content = draft.Name == "" ? T("NewField") : draft.Name;
+                if (labels.TryGetValue(draft, out var label)) label.Content = draft.Name == "" ? T("NewField") : draft.Name;
             };
             options.TextChanged += (_, _) => draft.Options = Value(options).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            panel.Children.Add(Btn("RemoveField", () =>
+            {
+                int index = fields.IndexOf(draft);
+                fields.RemoveAt(index);
+                Render();
+                if (fields.Count == 0) editor.Content = null;
+                else Select(fields[Math.Min(index, fields.Count - 1)]);
+            }));
             editor.Content = panel;
         }
         void Render()

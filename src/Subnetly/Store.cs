@@ -187,14 +187,15 @@ public sealed partial class Store : IDisposable
     {
         var oldFields = Parameters();
         var mapping = fields.Where(f => f.Original != null).ToDictionary(f => f.Original!, f => f.Field.Name);
-        if (!oldFields.All(f => mapping.ContainsKey(f.Name)) ||
+        var removed = oldFields.Select(f => f.Name).Except(mapping.Keys).ToHashSet();
+        if (mapping.Keys.Any(key => !oldFields.Any(f => f.Name == key)) ||
             fields.Select(f => f.Field.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != fields.Count)
             throw new FormatException();
 
         using var tx = db.BeginTransaction();
         Execute("DELETE FROM parameters");
         foreach (var (_, field) in fields) Define(field);
-        if (mapping.Any(pair => pair.Key != pair.Value))
+        if (removed.Count > 0 || mapping.Any(pair => pair.Key != pair.Value))
         {
             var updates = new List<(long Subnet, long Address, string Values)>();
             using (var command = Command("SELECT subnet,ip,extra FROM entries WHERE extra<>''"))
@@ -203,15 +204,17 @@ public sealed partial class Store : IDisposable
                 while (reader.Read())
                 {
                     var values = JsonSerializer.Deserialize<Dictionary<string, string>>(reader.GetString(2))!;
-                    if (!values.Keys.Any(key => mapping.TryGetValue(key, out var target) && key != target)) continue;
+                    if (!values.Keys.Any(key => removed.Contains(key) || mapping.TryGetValue(key, out var target) && key != target)) continue;
                     var updated = new Dictionary<string, string>();
                     foreach (var (key, value) in values)
-                        if (!updated.TryAdd(mapping.GetValueOrDefault(key, key), value)) throw new FormatException();
+                        if (!removed.Contains(key) && !updated.TryAdd(mapping.GetValueOrDefault(key, key), value)) throw new FormatException();
                     updates.Add((reader.GetInt64(0), reader.GetInt64(1), Entry.Pack(updated)));
                 }
             }
             foreach (var (subnet, address, values) in updates)
                 Execute("UPDATE entries SET extra=@p0 WHERE subnet=@p1 AND ip=@p2", values, subnet, address);
+            if (removed.Count > 0)
+                Execute("DELETE FROM entries WHERE status=0 AND host='' AND mac='' AND description='' AND port='' AND extra=''");
         }
         tx.Commit();
     }

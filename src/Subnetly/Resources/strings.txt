@@ -122,3 +122,4 @@ PinColumn|Pin column to the left|固定此列到左侧|將此欄固定在左側|
 UnpinColumn|Unpin column|取消固定此列|取消固定此欄|取消固定此欄
 NameFrom|Subnet name column (most frequent value)|子网名称来源列（取最常见值）|子網名稱來源欄（取最常見值）|子網路名稱來源欄（取最常見值）
 Unnamed|Leave blank|留空|留空|留空
+RemoveField|Delete field and its values on save|删除参数（保存时清除相关值）|刪除參數（儲存時清除相關值）|刪除參數（儲存時清除相關值）

@@ -7,6 +7,24 @@ public class IterationTests : IDisposable
     public void Dispose() => dir.Delete(true);
 
     [Fact]
+    public void RemovingFieldCleansSparseRowsAndCanBeUndone()
+    {
+        using var db = new Store(FileAt("fields"), true);
+        db.Save(new(0, "A", "Lab", new("10.1.0.0/24")));
+        var subnet = db.Subnets().Single();
+        db.Define(new("Type", ["AP"]));
+        var entry = new Entry(subnet.Net.First, Extra: Entry.Pack(new() { { "Type", "AP" } }));
+        db.Save(subnet, entry);
+        db.Save(subnet, entry with { Address = entry.Address + 1, Host = "printer" });
+        db.Change(() => db.UpdateParameters([]));
+        Assert.Empty(db.Parameters());
+        Assert.Equal("printer", Assert.Single(db.Entries(subnet)).Host);
+        db.Step(false);
+        Assert.Equal("Type", Assert.Single(db.Parameters()).Name);
+        Assert.Equal(entry, db.Entries(subnet).First());
+    }
+
+    [Fact]
     public void OrderingMetadataAndHistory()
     {
         using var db = new Store(FileAt("data"), true);
