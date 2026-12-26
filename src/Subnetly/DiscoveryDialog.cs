@@ -108,7 +108,8 @@ public partial class MainWindow
                         Content = Label($"{e.IP}     {e.Mac}     {e.Host}    ·    {router}  {T(device.Source)}"),
                         IsChecked = device.Source is "Active" or "Bonjour" or "Local"
                     };
-                    if (device.Service != "") ToolTip.SetTip(check, device.Service);
+                    var hint = string.Join("\n", new[] { MacVendor.Lookup(e.Mac), device.Service }.Where(t => t != ""));
+                    if (hint.Length > 0) ToolTip.SetTip(check, hint);
                     selected.Add((check, device)); devices.Children.Add(check);
                 }
                 save.IsEnabled = selected.Count > 0;

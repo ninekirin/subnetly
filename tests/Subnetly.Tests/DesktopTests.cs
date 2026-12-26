@@ -225,7 +225,7 @@ public class DesktopTests
             using var db = new Store(Path.Combine(dir.FullName, "ui.subnetly"), true);
             db.Save(new Subnet(0, "A", "Test", new("192.168.0.0/24"), Notes: "Office devices"));
             var net = db.Subnets().Single();
-            db.Save(net, new Entry(net.Net.Start + 6, State.DHCP));
+            db.Save(net, new Entry(net.Net.Start + 6, State.DHCP, Mac: "00000c000001"));
             db.Save(net, new Entry(net.Net.Start + 7, State.Reserved));
             using var vm = new Workspace(db);
             var window = new MainWindow(vm);
@@ -321,6 +321,10 @@ public class DesktopTests
             var table = Controls<DataGrid>().Single();
             Assert.Equal(1, table.FrozenColumnCount);
             Assert.True(table.CanUserResizeColumns);
+            var macCell = table.GetVisualDescendants().OfType<DataGridRow>()
+                .Select(row => table.Columns[1].GetCellContent(row)).OfType<TextBlock>()
+                .First(text => text.Text == "00:00:0C:00:00:01");
+            Assert.Contains("Cisco", Assert.IsType<string>(ToolTip.GetTip(macCell)));
             var ipColumn = table.Columns[0];
             var divider = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
                 .Single(h => ReferenceEquals(h.Content, ipColumn.Header));

@@ -10,9 +10,20 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
+    sealed class AddressColumn(bool showVendor) : DataGridTextColumn
+    {
+        protected override Control GenerateElement(DataGridCell cell, object dataItem)
+        {
+            var text = base.GenerateElement(cell, dataItem);
+            if (showVendor) text.Bind(ToolTip.TipProperty, new Binding(nameof(AddressRow.VendorHint)));
+            return text;
+        }
+    }
+
     public sealed class AddressRow : ObservableObject
     {
         public Entry Item { get; private set; } = null!;
+        public string? VendorHint => Item.Mac.Length == 0 ? null : $"{Item.Mac}\n{T("Vendor")}  {MacVendor.Lookup(Item.Mac)}";
         public string[] Cells { get; private set; } = [];
         public IBrush Tint { get; private set; } = Brushes.Transparent;
         public void Update(Subnet subnet, Entry item, List<Parameter> fields)
@@ -24,6 +35,7 @@ public partial class MainWindow
             Tint = Brush.Parse(Colors[color]);
             OnPropertyChanged(nameof(Tint));
             OnPropertyChanged(nameof(Cells));
+            OnPropertyChanged(nameof(VendorHint));
         }
     }
 
@@ -99,7 +111,7 @@ public partial class MainWindow
                 table.FrozenColumnCount = keys.Count(pinned.Contains);
                 pin.Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn");
             };
-            var col = new DataGridTextColumn
+            var col = new AddressColumn(key == "standard:Mac")
             {
                 Header = header,
                 MinWidth = 65,
