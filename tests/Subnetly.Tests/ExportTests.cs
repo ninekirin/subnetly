@@ -44,7 +44,7 @@ public class ExportTests : IDisposable
     {
         string path = Path.Combine(dir.FullName, "data.xlsx");
         File.WriteAllText(path, "original");
-        Assert.Throws<InvalidDataException>(() => AddressExport.Save(path, [row with { Description = new string('a', 32768) }], true));
+        Assert.Throws<ExcelLimitException>(() => AddressExport.Save(path, [row with { Description = new string('a', 32768) }], true));
         Assert.Equal("original", File.ReadAllText(path));
         Assert.Single(dir.GetFiles());
     }

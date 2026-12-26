@@ -5,6 +5,8 @@ using static Subnetly.Texts;
 
 namespace Subnetly;
 
+public sealed class ExcelLimitException : Exception;
+
 public static class AddressExport
 {
     public static void Save(string path, IEnumerable<Entry> entries, bool excel)
@@ -70,7 +72,7 @@ public static class AddressExport
         void WriteRow(params string[] values)
         {
             if (++count > 1048576 || values.Any(v => v.Length > 32767))
-                throw new InvalidDataException();
+                throw new ExcelLimitException();
             writer.WriteStartElement(new Row { RowIndex = count });
             for (int i = 0; i < values.Length; i++)
             {

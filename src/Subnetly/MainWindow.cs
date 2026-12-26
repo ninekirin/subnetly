@@ -118,9 +118,9 @@ public partial class MainWindow : Window
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
         var files = Btn("Data", () => { });
         files.Flyout = new MenuFlyout();
-        foreach (var key in new[] { "New", "Open", "Backup", "Restore", "Import", "Export" })
+        foreach (var key in new[] { "New", "Open", "Backup", "Restore", "Import", "Excel", "Export" })
         {
-            var item = new MenuItem { Header = T(key), IsEnabled = vm.Current != null || key is not ("Import" or "Export") };
+            var item = new MenuItem { Header = T(key), IsEnabled = vm.Current != null || key is not ("Import" or "Excel" or "Export") };
             item.Click += (_, _) => FileAction(key);
             ((MenuFlyout)files.Flyout).Items.Add(item);
         }

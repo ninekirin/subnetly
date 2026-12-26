@@ -13,6 +13,8 @@ Open|Open file|打开文件|開啟檔案|開啟檔案
 Backup|Back up|备份|備份|備份
 Restore|Restore as new file|恢复为新文件|還原為新檔案|還原為新檔案
 Import|Import CSV|导入 CSV|匯入 CSV|匯入 CSV
+Excel|Export Excel (.xlsx)|导出 Excel (.xlsx)|匯出 Excel (.xlsx)|匯出 Excel (.xlsx)
+ExcelLimit|Excel supports 1,048,575 records and 32,767 characters per cell. Use CSV for larger data.|Excel 最多可导出 1,048,575 条记录，每格最多 32,767 个字符。数据超限时请使用 CSV。|Excel 最多可匯出 1,048,575 筆記錄，每格最多 32,767 個字元。超出限制時請使用 CSV。|Excel 最多可匯出 1,048,575 筆紀錄，每格最多 32,767 個字元。超出限制時請使用 CSV。
 Export|Export CSV|导出 CSV|匯出 CSV|匯出 CSV
 Add|Add subnet|添加子网|新增子網|新增子網路
 Edit|Edit|编辑|編輯|編輯

@@ -28,7 +28,7 @@ public partial class MainWindow
 
     static async void Error(Window owner, Exception ex)
     {
-        var msg = Label(T(ex is FormatException ? "Invalid" : "Error"));
+        var msg = Label(T(ex is ExcelLimitException ? "ExcelLimit" : ex is FormatException ? "Invalid" : "Error"));
         msg.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var panel = Stack(msg);
         var d = Dialog("SubnetlyTitle", panel);
@@ -127,8 +127,11 @@ public partial class MainWindow
     {
         try
         {
-            var csv = key is "Import" or "Export";
-            var ext = csv ? "csv" : "subnetly";
+            var exporting = key is "Excel" or "Export";
+            var subnet = vm.Current;
+            var database = vm.Data.Path;
+            if (exporting && subnet == null) return;
+            var ext = key switch { "Excel" => "xlsx", "Import" or "Export" => "csv", _ => "subnetly" };
             var type = new FilePickerFileType(ext) { Patterns = [$"*.{ext}"] };
             string? source = null;
             if (key is "Open" or "Import" or "Restore")
@@ -145,7 +148,13 @@ public partial class MainWindow
                     return;
                 }
             }
-            var file = await StorageProvider.SaveFilePickerAsync(new() { Title = T(key), DefaultExtension = ext, FileTypeChoices = [type] });
+            var file = await StorageProvider.SaveFilePickerAsync(new()
+            {
+                Title = T(key),
+                DefaultExtension = ext,
+                FileTypeChoices = [type],
+                SuggestedFileName = exporting ? $"Subnetly-{subnet!.Net.ToString().Replace('/', '-')}.{ext}" : null
+            });
             var path = file?.TryGetLocalPath();
             if (path == null) return;
             switch (key)
@@ -155,10 +164,13 @@ public partial class MainWindow
                 case "Restore":
                     using (var original = new Store(source!)) original.Backup(path);
                     vm.Open(new Store(path)); Build(); break;
+                case "Excel":
                 case "Export":
-                    if (!path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) throw new FormatException();
-                    using (var output = new StreamWriter(path, false, new System.Text.UTF8Encoding(true)))
-                        Csv.Write(output, vm.Data.Entries(vm.Current!));
+                    await Task.Run(() =>
+                    {
+                        using var sourceDb = new Store(database);
+                        AddressExport.Save(path, sourceDb.Entries(subnet!), key == "Excel");
+                    });
                     break;
             }
         }

@@ -28,6 +28,10 @@ public class DesktopTests
             IEnumerable<T> Controls<T>() => window.GetLogicalDescendants().OfType<T>();
             void Click(string key) => Controls<Button>().Single(b => Equals(b.Content, Texts.T(key)))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var files = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Data")));
+            var menu = Assert.IsType<MenuFlyout>(files.Flyout);
+            foreach (var key in new[] { "Excel", "Export" })
+                Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.IsEnabled && Equals(item.Header, Texts.T(key)));
             var grid = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
             Assert.Equal(256, grid.Children.Count);
             var cell = grid.Children[5];
