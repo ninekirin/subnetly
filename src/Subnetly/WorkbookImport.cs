@@ -19,9 +19,9 @@ public sealed class WorkbookImport
     public bool Inferred { get; private set; }
     public int Count => Blocks.Sum(b => b.Entries.Count);
 
-    public static WorkbookImport Read(string path, int prefix = 24)
+    public static WorkbookImport Read(string path, int prefix = -1)
     {
-        if (prefix is < 0 or > 32) throw new FormatException();
+        if (prefix is < -1 or > 32) throw new FormatException();
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = ExcelReaderFactory.CreateReader(input);
@@ -126,6 +126,7 @@ public sealed class WorkbookImport
             if (name != "" && options.Length > 0) fields[name] = new(name, options);
             return;
         }
+        List<(string Group, Entry Item)> automatic = [];
         string[]? header = null;
         int ip = -1, mac = -1, host = -1, port = -1, note = -1, status = -1, cidr = -1;
         Dictionary<int, string> extras = [];
@@ -160,15 +161,12 @@ public sealed class WorkbookImport
                 if (parts.Length > 2) throw new FormatException();
                 long address = Network.Parse(parts[0]);
                 var mask = parts.Length == 2 ? parts[1] : At(row, cidr).Trim();
-                var net = Resolve(address, mask, prefix);
+                var net = Resolve(address, mask, Math.Max(0, prefix));
                 if (mask == "") Inferred = true;
                 int repeat = occurrences.GetValueOrDefault((sheet, address));
                 occurrences[(sheet, address)] = repeat + 1;
                 if (repeat > 0) Duplicates++;
                 string group = repeat == 0 ? sheet : $"{sheet} ({repeat + 1})";
-                var key = (group, net.ToString());
-                if (!blocks.TryGetValue(key, out var block))
-                    blocks[key] = block = new(new(0, group, "", net), []);
                 var values = extras.Where(p => At(row, p.Key) != "").ToDictionary(p => p.Value, p => row[p.Key]);
                 if (status >= 0 && At(row, status) != "" && !Enum.GetNames<State>().Any(k => Texts.IsTranslation(k, At(row, status))))
                 {
@@ -176,9 +174,47 @@ public sealed class WorkbookImport
                     fields.TryAdd(name, new(name, []));
                     values[name] = At(row, status);
                 }
-                block.Entries.Add(new(address, Status(At(row, status), false), At(row, host), MacAddress.Normalize(At(row, mac)), At(row, note), At(row, port), Entry.Pack(values)));
+                var entry = new Entry(address, Status(At(row, status), false), At(row, host), MacAddress.Normalize(At(row, mac)), At(row, note), At(row, port), Entry.Pack(values));
+                if (mask == "" && prefix == -1) automatic.Add((group, entry));
+                else Add(group, net, entry);
             }
             catch (FormatException) { Skipped++; }
+        }
+        foreach (var batch in automatic.GroupBy(e => e.Group))
+            foreach (var subnet in Aggregate(batch.Select(e => e.Item)))
+                foreach (var entry in subnet.Entries) Add(batch.Key, subnet.Net, entry);
+    }
+
+    void Add(string group, Network net, Entry entry)
+    {
+        var key = (group, net.ToString());
+        if (!blocks.TryGetValue(key, out var block))
+            blocks[key] = block = new(new(0, group, "", net), []);
+        block.Entries.Add(entry);
+    }
+
+    // Split busy branches, but keep sparse siblings together inside a /18.
+    public static IEnumerable<(Network Net, List<Entry> Entries)> Aggregate(IEnumerable<Entry> items)
+    {
+        foreach (var root in items.GroupBy(e => e.Address >> 14))
+            foreach (var block in Divide(root.ToList(), 18)) yield return block;
+
+        static IEnumerable<(Network, List<Entry>)> Divide(List<Entry> rows, int bits)
+        {
+            if (bits < 24)
+            {
+                var halves = rows.GroupBy(e => e.Address >> (31 - bits)).ToList();
+                if (halves.Count == 1 || halves.All(g => g.Count() >= 8) || rows.Count > 128)
+                {
+                    foreach (var half in halves)
+                        foreach (var child in Divide(half.ToList(), bits + 1)) yield return child;
+                    yield break;
+                }
+            }
+            var net = new Network($"{rows[0].IP}/{bits}");
+            var usable = rows.Where(e => net.Contains(e.Address)).ToList();
+            if (usable.Count > 0) yield return (net, usable);
+            foreach (var edge in rows.Where(e => !net.Contains(e.Address))) yield return (new Network($"{edge.IP}/32"), [edge]);
         }
     }
 

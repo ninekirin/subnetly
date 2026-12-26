@@ -16,7 +16,10 @@ public partial class MainWindow
         var input = files.FirstOrDefault()?.TryGetLocalPath();
         if (input == null) return;
         var body = Stack(Label(Path.GetFileName(input), 16, true));
+        var automatic = new CheckBox { Content = T("AutoCidr"), IsChecked = true };
+        body.Children.Add(automatic);
         var prefix = Field(body, "Prefix", "24");
+        prefix.IsEnabled = false;
         var summary = Stack();
         body.Children.Add(summary);
         var dialog = Dialog("ReadExcel", body, 510);
@@ -31,6 +34,7 @@ public partial class MainWindow
             save.IsEnabled = false;
             summary.Children.Clear();
             if (!int.TryParse(Value(prefix), out int bits) || bits is < 0 or > 32) { summary.Children.Add(Label(T("Invalid"))); return; }
+            if (automatic.IsChecked == true) bits = -1;
             summary.Children.Add(Label(T("Reading")));
             try
             {
@@ -39,7 +43,7 @@ public partial class MainWindow
                 var result = await Task.Run(() => WorkbookImport.Read(input, bits));
                 if (request != version) return;
                 plan = result;
-                prefix.IsEnabled = result.Inferred;
+                automatic.IsEnabled = result.Inferred; prefix.IsEnabled = result.Inferred && automatic.IsChecked != true;
                 summary.Children.Clear();
                 summary.Children.Add(Label($"{T("Subnets")}   {result.Blocks.Count()}      {T("Records")}   {result.Count}      {T("Fields")}   {result.Fields.Count()}"));
                 summary.Children.Add(Label($"{T("Duplicates")}   {result.Duplicates}      {T("Skipped")}   {result.Skipped}"));
@@ -56,6 +60,7 @@ public partial class MainWindow
                 summary.Children.Add(Label(T("InvalidWorkbook")));
             }
         }
+        automatic.IsCheckedChanged += async (_, _) => { prefix.IsEnabled = automatic.IsChecked != true; if (!prefix.IsEnabled) prefix.Text = "24"; await Preview(); };
         prefix.TextChanged += async (_, _) => await Preview();
         dialog.Opened += async (_, _) => await Preview();
         if (!await dialog.ShowDialog<bool>(this) || plan == null) return;

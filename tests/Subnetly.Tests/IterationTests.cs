@@ -140,3 +140,16 @@ public class CompatibilityTests
         finally { dir.Delete(true); }
     }
 }
+
+public class GroupingTests
+{
+    [Fact]
+    public void SparseSiblingsMergeWithoutLosingBoundaryAddresses()
+    {
+        Entry[] rows = [new(1), new(257), new(16384), new(20000)];
+        var result = WorkbookImport.Aggregate(rows).ToList();
+        Assert.Contains(result, r => r.Net.Prefix == 23 && r.Entries.Count == 2);
+        Assert.All(result, r => Assert.All(r.Entries, e => Assert.True(r.Net.Contains(e.Address))));
+        Assert.Equal(rows.Length, result.Sum(r => r.Entries.Count));
+    }
+}
