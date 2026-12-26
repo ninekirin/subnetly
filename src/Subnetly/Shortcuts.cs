@@ -1,0 +1,131 @@
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using static Subnetly.Texts;
+
+namespace Subnetly;
+
+public partial class MainWindow
+{
+    static readonly Dictionary<string, KeyGesture> Shortcuts = new()
+    {
+        ["New"] = new(Key.N, Mod | KeyModifiers.Shift),
+        ["Open"] = new(Key.O, Mod),
+        ["Add"] = new(Key.N, Mod),
+        ["Save"] = new(Key.S, Mod),
+        ["Search"] = new(Key.F, Mod),
+        ["Undo"] = new(Key.Z, Mod),
+        ["Redo"] = new(Key.Z, Mod | KeyModifiers.Shift),
+        ["ReadExcel"] = new(Key.I, Mod),
+        ["Excel"] = new(Key.E, Mod),
+        ["Import"] = new(Key.I, Mod | KeyModifiers.Shift),
+        ["Export"] = new(Key.E, Mod | KeyModifiers.Shift),
+        ["Grid"] = new(Key.D1, Mod),
+        ["Table"] = new(Key.D2, Mod),
+        ["Calc"] = new(Key.K, Mod),
+        ["Discover"] = new(Key.D, Mod | KeyModifiers.Shift),
+        ["Settings"] = new(Key.OemComma, Mod)
+    };
+    static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "Grid", "Table"];
+    static readonly string[] ToolKeys = ["Calc", "Discover", "Fields", "Settings", "About"];
+    Action? saveEditor;
+
+    static string Hint(string key)
+    {
+        if (!Shortcuts.TryGetValue(key, out var gesture)) return T(key);
+        bool mac = OperatingSystem.IsMacOS();
+        string mod = mac ? "⌘" : "Ctrl+";
+        string shift = gesture.KeyModifiers.HasFlag(KeyModifiers.Shift) ? mac ? "⇧" : "Shift+" : "";
+        string letter = gesture.Key switch { Key.OemComma => ",", Key.D1 => "1", Key.D2 => "2", _ => gesture.Key.ToString() };
+        return $"{T(key)}   {(mac ? shift + mod : mod + shift)}{letter}";
+    }
+
+    void HandleKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || !IsEnabled) return;
+        if (e.Key == Key.Escape && inspector.Content != null)
+        {
+            inspector.Content = null;
+            e.Handled = true;
+            return;
+        }
+        var key = Shortcuts.FirstOrDefault(p => p.Value.Matches(e)).Key;
+        if (key == null && !OperatingSystem.IsMacOS() && e.KeyModifiers == Mod && e.Key == Key.Y) key = "Redo";
+        if (key == null || !Enabled(key)) return;
+        e.Handled = true;
+        InvokeCommand(key);
+    }
+
+    bool Enabled(string key) => key switch
+    {
+        "Save" => inspector.Content != null && saveEditor != null,
+        "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
+        "Undo" => vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
+        "Redo" => vm.Data.CanRedo || FocusManager?.GetFocusedElement() is TextBox { CanRedo: true },
+        _ => true
+    };
+
+    void InvokeCommand(string key)
+    {
+        if (!IsEnabled || !Enabled(key)) return;
+        switch (key)
+        {
+            case "Undo":
+            case "Redo":
+                if (FocusManager?.GetFocusedElement() is TextBox input)
+                {
+                    if (key == "Undo") input.Undo(); else input.Redo();
+                }
+                else Step(key == "Redo");
+                break;
+            case "Add": SubnetForm(null); break;
+            case "Save": saveEditor?.Invoke(); break;
+            case "Search": search?.Focus(); search?.SelectAll(); break;
+            case "Grid": case "Table": vm.Table = key == "Table"; ShowAddresses(); break;
+            case "Discover": Discover(); break;
+            case "Fields": Fields(); break;
+            case "Calc": Calculator(); break;
+            case "Settings": Settings(); break;
+            case "About": About(); break;
+            default: FileAction(key); break;
+        }
+    }
+
+    Button MenuButton(string name, string[] keys)
+    {
+        var button = Btn(name, () => { });
+        var menu = new MenuFlyout();
+        foreach (var key in keys)
+        {
+            var item = new MenuItem { Header = T(key), InputGesture = Shortcuts.GetValueOrDefault(key), IsEnabled = Enabled(key) };
+            item.Click += (_, _) => InvokeCommand(key);
+            menu.Opening += (_, _) => item.IsEnabled = Enabled(key);
+            menu.Items.Add(item);
+        }
+        button.Flyout = menu;
+        return button;
+    }
+
+    Button HistoryButton(bool redo)
+    {
+        var key = redo ? "Redo" : "Undo";
+        var button = Btn(key, () => Step(redo));
+        button.Width = button.Height = 32;
+        button.Padding = new Thickness(6);
+        button.HorizontalContentAlignment = HorizontalAlignment.Center;
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        button.Content = new PathIcon
+        {
+            Width = 17,
+            Height = 16,
+            Data = Geometry.Parse("M 8.7,2.3 A 1,1 0 0 1 10.1,3.7 L 5.8,8 H 13 A 8,8 0 0 1 13,24 H 7 A 1,1 0 0 1 7,22 H 13 A 6,6 0 0 0 13,10 H 5.8 L 10.1,14.3 A 1,1 0 0 1 8.7,15.7 L 2.7,9.7 A 1,1 0 0 1 2.7,8.3 Z"),
+            RenderTransform = redo ? new ScaleTransform(-1, 1) : null
+        };
+        ToolTip.SetTip(button, Hint(key));
+        AutomationProperties.SetName(button, T(key));
+        return button;
+    }
+}

@@ -19,6 +19,7 @@ public partial class MainWindow
     {
         undoButton.IsEnabled = vm.Data.CanUndo;
         redoButton.IsEnabled = vm.Data.CanRedo;
+        RefreshNativeCommands();
     }
 
     void RefreshSelection()
@@ -42,64 +43,46 @@ public partial class MainWindow
 
     NativeMenu? menuBar;
     string? menuLanguage;
-    readonly Dictionary<string,NativeMenuItem> nativeItems=new();
+    readonly Dictionary<string, NativeMenuItem> nativeItems = new();
+    void RefreshNativeCommands()
+    {
+        foreach (var pair in nativeItems) pair.Value.IsEnabled = Enabled(pair.Key);
+    }
     void SetMenus()
     {
         if (!OperatingSystem.IsMacOS()) return;
-        if(menuBar!=null && menuLanguage==Language)
-        {
-            foreach(var key in FileKeys) nativeItems[key].IsEnabled=FileEnabled(key);
-            return;
-        }
-        menuLanguage=Language;
-        var bar=menuBar??new NativeMenu();
+        if (menuBar != null && menuLanguage == Language) return;
+        menuLanguage = Language;
+        var bar = menuBar ?? new NativeMenu();
         bar.Items.Clear();
         nativeItems.Clear();
-        NativeMenu Section(string title)
+        void Section(string title, string[] keys)
         {
             var menu = new NativeMenu();
             bar.Items.Add(new NativeMenuItem(T(title)) { Menu = menu });
-            return menu;
+            menu.Opening += (_, _) => RefreshNativeCommands();
+            foreach (var key in keys)
+            {
+                var item = new NativeMenuItem(T(key)) { Gesture = Shortcuts.GetValueOrDefault(key) };
+                item.Click += (_, _) => InvokeCommand(key);
+                menu.Items.Add(item);
+                nativeItems[key] = item;
+            }
         }
-        void Item(NativeMenu menu, string key, Action action, bool enabled = true)
-        {
-            var item = new NativeMenuItem(T(key)) { IsEnabled = enabled };
-            item.Click += (_, _) => { if (IsEnabled) action(); };
-            menu.Items.Add(item);
-            nativeItems[key]=item;
-        }
-        var file = Section("Data");
-        foreach (var key in FileKeys) Item(file, key, () => FileAction(key), FileEnabled(key));
-        var edit = Section("Edit");
-        Item(edit, "Undo", () => Step(false));
-        Item(edit, "Redo", () => Step(true));
-        Item(edit, "Add", () => SubnetForm(null));
-        var tools = Section("Tools");
-        Item(tools, "Calc", Calculator);
-        Item(tools, "Discover", Discover);
-        Item(tools, "Fields", Fields);
-        Item(tools, "Settings", Settings);
-        Item(tools, "About", About);
-        if(menuBar==null) NativeMenu.SetMenu(this, bar);
-        menuBar=bar;
+        Section("Data", FileKeys);
+        Section("Edit", EditKeys);
+        Section("Tools", ToolKeys);
+        if (menuBar == null) NativeMenu.SetMenu(this, bar);
+        menuBar = bar;
     }
 
     static readonly string[] FileKeys = ["New", "Open", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
-    bool FileEnabled(string key) => vm.Current != null || key is not ("Import" or "Export" or "Excel");
-
     void Sidebar(DockPanel side)
     {
         bool sameFile = shownStore == vm.Data;
         var offset = sameFile ? sidebarScroll?.Offset ?? default : default;
         if (!sameFile) filterText = "";
         shownStore = vm.Data;
-        undoButton = Btn("Undo", () => Step(false));
-        redoButton = Btn("Redo", () => Step(true));
-        undoButton.Content = "←";
-        redoButton.Content = "→";
-        ToolTip.SetTip(undoButton, T("Undo"));
-        ToolTip.SetTip(redoButton, T("Redo"));
-        UpdateHistory();
         var filter = new TextBox { Text = filterText, Watermark = T("Filter") };
         var order = new ComboBox { ItemsSource = new[] { T("Manual"), T("SortName"), T("SortIP") }, SelectedIndex = sort, HorizontalAlignment = HorizontalAlignment.Stretch };
         var list = Stack();
@@ -129,7 +112,9 @@ public partial class MainWindow
         }
         filter.TextChanged += (_, _) => { filterText = Value(filter); Render(); };
         order.SelectionChanged += (_, _) => { if (order.SelectedIndex >= 0) { sort = order.SelectedIndex; Render(); } };
-        Attach(side, Stack(Btn("Discover", Discover), Row(undoButton, redoButton, Btn("Fields", Fields)), filter, order));
+        var controls = Stack(filter, order);
+        controls.Margin = new(0, 9, 0, 0);
+        Attach(side, controls);
         sidebarScroll = new ScrollViewer { Content = list };
         var scroll = sidebarScroll;
         scroll.Loaded += (_, _) => scroll.Offset = offset;

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 
 [assembly: AvaloniaTestApplication(typeof(Subnetly.Tests.DesktopTests))]
@@ -33,6 +34,15 @@ public class DesktopTests
             var menu = Assert.IsType<MenuFlyout>(files.Flyout);
             foreach (var key in new[] { "Excel", "Export", "ReadExcel" })
                 Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.IsEnabled && Equals(item.Header, Texts.T(key)));
+            var toolbox = Assert.IsType<MenuFlyout>(Controls<Button>().Single(b => Equals(b.Content, Texts.T("Tools"))).Flyout);
+            Assert.Contains(toolbox.Items.OfType<MenuItem>(), item => Equals(item.Header, Texts.T("Discover")) && item.InputGesture?.Key == Key.D);
+            Assert.DoesNotContain(Controls<Button>(), b => Equals(b.Content, Texts.T("Discover")));
+            var modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+            void Press(PhysicalKey key, RawInputModifiers extra = RawInputModifiers.None)
+            {
+                window.KeyPressQwerty(key, modifier | extra);
+                window.KeyReleaseQwerty(key, modifier | extra);
+            }
             var grid = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
             Assert.Equal(256, grid.Children.Count);
             var cell = grid.Children[5];
@@ -40,9 +50,13 @@ public class DesktopTests
             window.MouseDown(point, Avalonia.Input.MouseButton.Left);
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
             Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
-            Click("Save");
+            Press(PhysicalKey.S);
             Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!)).Host);
-            Click("Table");
+            Press(PhysicalKey.Z);
+            Assert.Empty(db.Entries(vm.Current!));
+            Press(PhysicalKey.Z, RawInputModifiers.Shift);
+            Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!)).Host);
+            Press(PhysicalKey.Digit2);
             Assert.True(vm.Table);
             Assert.Contains(Controls<TextBlock>(), t => t.Text == "192.168.0.5");
             window.UpdateLayout();

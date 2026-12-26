@@ -30,22 +30,7 @@ public partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Closed += (_, _) => vm.Dispose();
         Opened += (_, _) => { if (vm.OpenFailed) Error(this, new IOException()); };
-        KeyDown += (_, e) =>
-        {
-            if (e.Source is not TextBox && e.Key == Key.Z && (e.KeyModifiers & Mod) != 0)
-            {
-                Step(e.KeyModifiers.HasFlag(KeyModifiers.Shift)); e.Handled = true; return;
-            }
-            if (e.KeyModifiers != Mod) return;
-            switch (e.Key)
-            {
-                case Key.F: search?.Focus(); search?.SelectAll(); break;
-                case Key.N: SubnetForm(null); break;
-                case Key.O: FileAction("Open"); break;
-                default: return;
-            }
-            e.Handled = true;
-        };
+        KeyDown += HandleKey;
         Build();
     }
 
@@ -115,25 +100,29 @@ public partial class MainWindow : Window
         Content = null;
         inspector = new(); center = new(); footer = Label("");
         search = null;
+        saveEditor = null;
         var root = new DockPanel();
         footer.Margin = new(18, 9);
         footer.IsVisible = vm.Current != null;
         Attach(root, footer, Avalonia.Controls.Dock.Bottom);
         var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = Accent, Width = 23, Height = 23 };
-        var files = Btn("Data", () => { });
-        files.Flyout = new MenuFlyout();
-        foreach (var key in FileKeys)
-        {
-            var item = new MenuItem { Header = T(key), IsEnabled = FileEnabled(key) };
-            item.Click += (_, _) => FileAction(key);
-            ((MenuFlyout)files.Flyout).Items.Add(item);
-        }
+        var files = MenuButton("Data", FileKeys);
+        var edit = MenuButton("Edit", EditKeys);
+        var tools = MenuButton("Tools", ToolKeys);
         ToolTip.SetTip(files, vm.Data.Path);
         var add = Btn("Add", () => SubnetForm(null), true);
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.HorizontalContentAlignment = HorizontalAlignment.Center;
-        Attach(side, Stack(Row(logo, Label("Subnetly", 22, true)), Row(files, Btn("Calc", Calculator)), add));
+        undoButton = HistoryButton(false);
+        redoButton = HistoryButton(true);
+        UpdateHistory();
+        var brand = new DockPanel();
+        var arrows = Row(undoButton, redoButton);
+        arrows.Spacing = 3;
+        Attach(brand, arrows, Dock.Right);
+        brand.Children.Add(Row(logo, Label("Subnetly", 21, true)));
+        Attach(side, Stack(brand, Row(files, edit, tools), add));
         Attach(side, Row(Btn("Settings", Settings), Btn("About", About)), Avalonia.Controls.Dock.Bottom);
         Sidebar(side);
         Attach(root, Box(side, 0), Avalonia.Controls.Dock.Left);

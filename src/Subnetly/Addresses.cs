@@ -175,6 +175,7 @@ public partial class MainWindow
 
     void Inspect(Subnet s, Entry e, bool focus)
     {
+        saveEditor = null;
         var panel = Stack(Label(e.IP, 19, true), Row(Btn("Copy", () => Copy(e)), Btn("Close", () => inspector.Content = null)), Label(T(Kind(s, e))));
         panel.Width = 220;
         inspector.Content = Box(new ScrollViewer { Content = panel });
@@ -219,7 +220,11 @@ public partial class MainWindow
         notes.AcceptsReturn = true;
         notes.TextWrapping = TextWrapping.Wrap;
         notes.Height = 96;
-        panel.Children.Add(Row(Btn("Save", () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes), Value(port), Extras())), true),
+        saveEditor = () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes), Value(port), Extras()));
+        var save = Btn("Save", saveEditor, true);
+        ToolTip.SetTip(save, Hint("Save"));
+        RefreshNativeCommands();
+        panel.Children.Add(Row(save,
             Btn("Release", () => SaveAddress(s, new(e.Address)))));
         if (focus) host.Focus();
     }
