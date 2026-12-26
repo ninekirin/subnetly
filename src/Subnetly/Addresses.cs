@@ -150,7 +150,7 @@ public partial class MainWindow
                     HorizontalContentAlignment = HorizontalAlignment.Center,
                     MinHeight = 0,
                     MinWidth = 0,
-                    Content = label,
+                    Content = Indicator(s, entry) is { } signal ? WithIndicator(label, signal) : label,
                     Cursor = new Cursor(StandardCursorType.Hand),
                     BorderThickness = new(1)
                 };
@@ -243,7 +243,13 @@ public partial class MainWindow
         {
             var offset = matrixScroll?.Offset ?? default;
             var previous = vm.Data.Entries(s, e.Address, e.Address).FirstOrDefault() ?? new Entry(e.Address);
-            if (previous != e) vm.Data.Change(() => vm.Data.Save(s, e));
+            if (previous != e)
+            {
+                vm.Data.Change(() => vm.Data.Save(s, e));
+                checkingDevices?.Cancel();
+                if (Workspace.Effective(s, e) == State.Available) signals.Remove(e.Address);
+                UpdateCheckButton();
+            }
             UpdateHistory();
             bool keepOpen = inspector.Content != null && editingAddress == e.Address;
             var editorOffset = editorScroll?.Offset ?? default;

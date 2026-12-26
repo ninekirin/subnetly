@@ -202,3 +202,7 @@ VlanInvalid|VLAN ID must be an integer from 1 to 4094.|VLAN ID 必须是 1–409
 SubnetDuplicate|This group already contains {0}. Choose another group or subnet.|当前分组已有子网 {0}，请更换分组或网段。|目前群組已有子網 {0}，請更換群組或網段。|目前群組已有子網路 {0}，請更換群組或網段。
 SubnetExcludes|The new range excludes {0} saved addresses. Release or move them first.|新网段的可用范围未覆盖 {0} 条已保存的地址，请先释放或迁移这些地址。|新網段的可用範圍未涵蓋 {0} 筆已儲存的位址，請先釋放或移轉這些位址。|新網段的可用範圍未涵蓋 {0} 筆已儲存的位址，請先釋放或移轉這些位址。
 CidrSample|e.g. 192.168.1.0/24|例如 192.168.1.0/24|例如 192.168.1.0/24|例如 192.168.1.0/24
+CheckDevices|Check devices|检测在线状态|檢查在線狀態|檢查連線狀態
+CheckHint|Ping assigned, reserved and DHCP addresses and the gateway across all pages.|使用 ICMP Ping 检查本子网所有页的已分配、预留、DHCP 地址及网关。|使用 ICMP Ping 檢查本子網所有頁的已分配、預留、DHCP 位址及閘道。|使用 ICMP Ping 檢查此子網路所有頁的已指派、保留、DHCP 位址及閘道。
+Online|ICMP reply received|在线，已收到 ICMP 回复|在線，已收到 ICMP 回應|已連線，收到 ICMP 回應
+NoReply|No ICMP reply|未收到 ICMP 回复|未收到 ICMP 回應|未收到 ICMP 回應

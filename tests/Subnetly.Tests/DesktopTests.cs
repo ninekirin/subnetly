@@ -17,6 +17,48 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void PingStatusFollowsManagedAddressesAcrossViewsWithoutWriting()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "signal.subnetly"), true);
+            db.Save(new(0, "A", "Office", new("10.0.0.0/16"), "10.0.0.1"));
+            var subnet = db.Subnets().Single();
+            db.Save(subnet, new(Network.Parse("10.0.0.2"), State.Assigned));
+            db.Save(subnet, new(Network.Parse("10.0.1.4"), State.DHCP));
+            db.Save(subnet, new(Network.Parse("10.0.0.5"), State.Available, Description: "empty"));
+            var addresses = new List<string>();
+            var window = new MainWindow(new Workspace(db))
+            {
+                Echo = (ip, _) => { addresses.Add(ip.ToString()); return Task.FromResult(ip.ToString() != "10.0.0.2"); }
+            };
+            window.Show();
+            try
+            {
+                void Click(string key) => window.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, Texts.T(key)))
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Click("CheckDevices");
+                window.UpdateLayout();
+                Assert.Equal(["10.0.0.1", "10.0.0.2", "10.0.1.4"], addresses);
+                var table = window.GetLogicalDescendants().OfType<DataGrid>().Single();
+                var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
+                Assert.Equal(Texts.T("Online"), rows[1].Indicator!.Hint);
+                Assert.Equal(Texts.T("NoReply"), rows[2].Indicator!.Hint);
+                Assert.Null(rows[5].Indicator);
+                Assert.Contains(table.GetVisualDescendants().OfType<Border>(), b => b.IsEffectivelyVisible && Equals(ToolTip.GetTip(b), Texts.T("Online")));
+                Click("Grid");
+                window.UpdateLayout();
+                Assert.Contains(window.GetVisualDescendants().OfType<Border>(), b => b.IsEffectivelyVisible && Equals(ToolTip.GetTip(b), Texts.T("Online")));
+                Assert.False(db.CanUndo);
+                Assert.Equal(3, db.Entries(subnet).Count());
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void NarrowTableFitsHeadersAndOffscreenValuesAndScrolls()
     {
         var dir = Directory.CreateTempSubdirectory();
@@ -459,7 +501,7 @@ public class DesktopTests
             }
             window.UpdateLayout();
             var cellText = table.GetVisualDescendants().OfType<DataGridRow>()
-                .Select(row => ipColumn.GetCellContent(row)).OfType<TextBlock>().First();
+                .Select(row => ipColumn.GetCellContent(row)).OfType<DockPanel>().First().Children.OfType<TextBlock>().Single();
             var measure = new TextBlock { FontSize = cellText.FontSize, FontFamily = cellText.FontFamily, Text = "192.168.0.123" };
             measure.Measure(Size.Infinity);
             Assert.True(cellText.Bounds.Width >= measure.DesiredSize.Width);

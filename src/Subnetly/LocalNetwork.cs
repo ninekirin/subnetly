@@ -117,12 +117,14 @@ public record LocalNetwork(NetworkInterface Adapter, IPAddress Address, Network 
             }
         }
         catch (Exception) when (!token.IsCancellationRequested) { }
-        var result = await CheckKnown(devices, Gateway, Net, async (address, ct) =>
-        {
-            using var ping = new Ping();
-            return (await ping.SendPingAsync(address, 750).WaitAsync(ct)).Status == IPStatus.Success;
-        }, Cache, token);
+        var result = await CheckKnown(devices, Gateway, Net, Responds, Cache, token);
         return (result.ToList(), bonjour);
+    }
+
+    internal static async Task<bool> Responds(IPAddress address, CancellationToken token)
+    {
+        using var ping = new Ping();
+        return (await ping.SendPingAsync(address, 750).WaitAsync(token)).Status == IPStatus.Success;
     }
 
     internal static async Task<Device[]> CheckKnown(Dictionary<long, Device> devices, string gateway, Network network,

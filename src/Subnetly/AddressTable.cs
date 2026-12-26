@@ -10,13 +10,13 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    sealed class AddressColumn(bool showVendor) : DataGridTextColumn
+    sealed class AddressColumn(bool showVendor, bool showSignal) : DataGridTextColumn
     {
         protected override Control GenerateElement(DataGridCell cell, object dataItem)
         {
             var text = base.GenerateElement(cell, dataItem);
             if (showVendor) text.Bind(ToolTip.TipProperty, new Binding(nameof(AddressRow.VendorHint)));
-            return text;
+            return showSignal ? WithIndicator(text) : text;
         }
     }
 
@@ -26,9 +26,12 @@ public partial class MainWindow
         public string? VendorHint => Item.Mac.Length == 0 ? null : $"{Item.Mac}\n{T("Vendor")}  {MacVendor.Lookup(Item.Mac)}";
         public string[] Cells { get; private set; } = [];
         public IBrush Tint { get; private set; } = Brushes.Transparent;
-        public void Update(Subnet subnet, Entry item, List<Parameter> fields)
+        public Signal? Indicator { get; private set; }
+        internal void Update(Subnet subnet, Entry item, List<Parameter> fields, Signal? indicator)
         {
             Item = item;
+            Indicator = indicator;
+            OnPropertyChanged(nameof(Indicator));
             var extra = item.Values();
             Cells = [item.IP, item.Mac, item.Host, T(Kind(subnet, item)), item.Port, item.Description, .. fields.Select(f => extra.GetValueOrDefault(f.Name, ""))];
             int color = item.Address == subnet.Router ? 6 : !subnet.Net.Contains(item.Address) ? item.Address == subnet.Net.Start ? 4 : 5 : (int)item.Status;
@@ -70,7 +73,7 @@ public partial class MainWindow
         StyleSelection(table);
         string[] keys = [.. standardColumns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
-        var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
+        var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields, Indicator(subnet, e)); return r; }).ToList();
         // Measure once per page, including rows outside the virtualized viewport.
         double[]? measured = null;
         void FitColumns()
@@ -129,7 +132,7 @@ public partial class MainWindow
                 FitColumns();
                 pin.Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn");
             };
-            var col = new AddressColumn(key == "standard:Mac")
+            var col = new AddressColumn(key == "standard:Mac", i == 0)
             {
                 Header = header,
                 MinWidth = 65,
@@ -215,7 +218,7 @@ public partial class MainWindow
             var row = rows.FirstOrDefault(r => r.Item.Address == address);
             if (row == null) return;
             var item = vm.Visible().FirstOrDefault(e => e.Address == address);
-            if (item == null) rows.Remove(row); else row.Update(subnet, item, fields);
+            if (item == null) rows.Remove(row); else row.Update(subnet, item, fields, Indicator(subnet, item));
             if (item == null || !Match(row)) Filter();
             measured = null;
             FitColumns();

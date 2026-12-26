@@ -68,7 +68,8 @@ public partial class MainWindow : Window
         DataContext = vm;
         Width = 1220; Height = 870; MinWidth = 860; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Closed += (_, _) => vm.Dispose();
+        pulse.Tick += (_, _) => online.Opacity = .72 + .28 * Math.Cos(Environment.TickCount64 * Math.Tau / 2400);
+        Closed += (_, _) => { ResetSignals(); vm.Dispose(); };
         SizeChanged += (_, _) =>
         {
             if (inspector.Content is DockPanel frame) frame.MaxWidth = EditorLimit();
@@ -133,6 +134,7 @@ public partial class MainWindow : Window
 
     void Build()
     {
+        ResetSignals();
         Application.Current!.RequestedThemeVariant = vm.Options.Theme switch
         {
             1 => ThemeVariant.Light,

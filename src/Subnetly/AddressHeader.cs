@@ -52,7 +52,7 @@ public partial class MainWindow
         var modes = Row(matrix, table);
         modes.Spacing = 0;
         var heading = new DockPanel();
-        Attach(heading, Row(modes, more), Dock.Right);
+        Attach(heading, Row(CheckButton(s), modes, more), Dock.Right);
         var title = Label(string.IsNullOrWhiteSpace(s.Name) ? net.ToString() : s.Name, 21, true);
         title.Margin = new(0, 0, 10, 0);
         title.TextWrapping = TextWrapping.Wrap;
