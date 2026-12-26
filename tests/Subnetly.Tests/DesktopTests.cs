@@ -131,6 +131,21 @@ public class DesktopTests
             var table = Controls<DataGrid>().Single();
             Assert.Equal(1, table.FrozenColumnCount);
             Assert.True(table.CanUserResizeColumns);
+            var ipColumn = table.Columns[0];
+            var divider = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
+                .Single(h => ReferenceEquals(h.Content, ipColumn.Header));
+            var edge = divider.TranslatePoint(new Point(divider.Bounds.Width - 5, 10), window)!.Value;
+            for (int i = 0; i < 2; i++)
+            {
+                window.MouseDown(edge, MouseButton.Left);
+                window.MouseUp(edge, MouseButton.Left);
+            }
+            window.UpdateLayout();
+            var cellText = table.GetVisualDescendants().OfType<DataGridRow>()
+                .Select(row => ipColumn.GetCellContent(row)).OfType<TextBlock>().First();
+            var measure = new TextBlock { FontSize = cellText.FontSize, FontFamily = cellText.FontFamily, Text = "192.168.0.123" };
+            measure.Measure(Size.Infinity);
+            Assert.True(cellText.Bounds.Width >= measure.DesiredSize.Width);
             var hostColumn = table.Columns[1];
             var hostHeader = table.GetVisualDescendants().OfType<DataGridColumnHeader>()
                 .Single(h => ReferenceEquals(h.Content, hostColumn.Header));

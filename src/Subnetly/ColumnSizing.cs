@@ -40,7 +40,16 @@ public partial class MainWindow
             e.Handled = true;
             if (e.ClickCount == 2)
             {
-                var text = new TextBlock { FontSize = table.FontSize, FontFamily = table.FontFamily };
+                // The DataGrid cell theme can override the grid's font and inset the text.
+                var sample = table.GetVisualDescendants().OfType<DataGridRow>()
+                    .Select(row => col.GetCellContent(row) as TextBlock).FirstOrDefault(t => t != null);
+                var text = new TextBlock
+                {
+                    FontSize = sample?.FontSize ?? table.FontSize,
+                    FontFamily = sample?.FontFamily ?? table.FontFamily,
+                    FontWeight = sample?.FontWeight ?? table.FontWeight
+                };
+                var padding = Math.Max(42, (sample?.Margin.Left ?? 0) + (sample?.Margin.Right ?? 0) + 16);
                 double Measure(string content)
                 {
                     text.Text = content;
@@ -50,7 +59,7 @@ public partial class MainWindow
                 var title = (col.Header as TextBlock)?.Text ?? col.Header?.ToString() ?? "";
                 var required = Measure(title) + 40;
                 foreach (var row in table.ItemsSource.Cast<object>())
-                    required = Math.Max(required, Measure(value(row, col)) + 28);
+                    required = Math.Max(required, Measure(value(row, col)) + padding);
                 col.Width = new DataGridLength(Math.Clamp(Math.Ceiling(required), col.MinWidth, 900));
                 return;
             }
