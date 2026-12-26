@@ -153,5 +153,4 @@ public partial class MainWindow : Window
         else ShowAddresses();
     }
 
-    void ShowAddresses() => center.Content = Label(vm.Current!.Net.ToString(), 22);
 }

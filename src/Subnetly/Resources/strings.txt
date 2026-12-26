@@ -59,3 +59,5 @@ Error|Operation failed. Check file format and permissions.|操作失败，请检
 Data|Files|文件|檔案|檔案
 Page|Page|页码|頁碼|頁碼
 SubnetlyTitle|Subnetly|Subnetly|Subnetly|Subnetly
+Prev|Previous|上一页|上一頁|上一頁
+Next|Next|下一页|下一頁|下一頁
