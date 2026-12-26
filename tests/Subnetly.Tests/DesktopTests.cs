@@ -34,6 +34,9 @@ public class DesktopTests
             IEnumerable<T> Controls<T>() => window.GetLogicalDescendants().OfType<T>();
             void Click(string key) => Controls<Button>().Single(b => Equals(b.Content, Texts.T(key)))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var arrows = Controls<Button>().Where(b => b.Content is PathIcon).ToArray();
+            Assert.Equal(2, arrows.Length);
+            Assert.All(arrows, b => Assert.True(!b.IsEnabled && b.Opacity < 0.5));
             var files = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Data")));
             var menu = Assert.IsType<MenuFlyout>(files.Flyout);
             foreach (var key in new[] { "Excel", "Export", "ReadExcel" })
@@ -55,6 +58,8 @@ public class DesktopTests
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
             Controls<TextBox>().First(b => b.IsVisible && b.Watermark == null && b.Text == "").Text = "printer";
             Press(PhysicalKey.S);
+            Assert.True(arrows[0].IsEnabled);
+            Assert.False(arrows[1].IsEnabled);
             Assert.Equal("printer", Assert.Single(db.Entries(vm.Current!, net.Net.Start + 5, net.Net.Start + 5)).Host);
             Press(PhysicalKey.Z);
             Assert.Empty(db.Entries(vm.Current!, net.Net.Start + 5, net.Net.Start + 5));
@@ -68,6 +73,12 @@ public class DesktopTests
             Assert.True(table.CanUserResizeColumns);
             var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
             Assert.Equal(256, rows.Length);
+            var filter = Controls<TextBox>().Single(b => b.Watermark == Texts.T("Column"));
+            filter.Text = "printer";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Single(table.ItemsSource.Cast<MainWindow.AddressRow>());
+            filter.Text = "";
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             table.ScrollIntoView(rows[130], table.Columns[0]);
             window.UpdateLayout();
             DataGridRow Visible() => table.GetVisualDescendants().OfType<DataGridRow>().First(t => t.TranslatePoint(default, window)?.Y is > 400 and < 520);

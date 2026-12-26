@@ -168,7 +168,8 @@ public partial class MainWindow
         try
         {
             var offset = (center.Content as ScrollViewer)?.Offset ?? default;
-            vm.Data.Change(() => vm.Data.Save(s, e));
+            var previous = vm.Data.Entries(s, e.Address, e.Address).FirstOrDefault() ?? new Entry(e.Address);
+            if (previous != e) vm.Data.Change(() => vm.Data.Save(s, e));
             UpdateHistory();
             inspector.Content = null;
             if (vm.Table && refreshTable != null)
