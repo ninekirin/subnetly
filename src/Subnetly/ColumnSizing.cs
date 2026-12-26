@@ -8,41 +8,56 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    // Reserve manual widths before distributing space to automatic columns.
-    internal static double[] FitWidths(string[] keys, Dictionary<string, double> manual, double viewport)
+    // Only distribute surplus space. A narrow viewport should scroll, never compress the text.
+    internal static double[] FitWidths(string[] keys, Dictionary<string, double> manual, double viewport, double[] content)
     {
-        const double minimum = 65;
-        double[] preferred = [136, 168, 104, 90, 104, 130];
         double[] weights = [1, 1, 2, 1, 1.5, 3.5];
-        var sizes = keys.Select(key => manual.TryGetValue(key, out var width)
-            ? Math.Clamp(width, minimum, 10000) : minimum).ToArray();
-        var remaining = Math.Floor(viewport - sizes.Sum());
-        if (remaining <= 0) return sizes;
-
-        void Allocate(Func<int, double> request)
+        var sizes = new double[keys.Length];
+        var stretch = new double[keys.Length];
+        for (int i = 0; i < keys.Length; i++)
         {
-            var wants = Enumerable.Range(0, keys.Length).Select(request).ToArray();
-            var total = wants.Sum();
-            if (total <= 0 || remaining <= 0) return;
-            var budget = Math.Min(total, remaining);
-            double cumulative = 0, spent = 0;
-            for (int i = 0; i < sizes.Length; i++)
+            if (manual.TryGetValue(keys[i], out var width))
+                sizes[i] = Math.Clamp(width, 65, 10000);
+            else
             {
-                cumulative += wants[i];
-                var next = Math.Round(budget * cumulative / total);
-                sizes[i] += next - spent;
-                spent = next;
+                sizes[i] = content[i];
+                stretch[i] = i < weights.Length ? weights[i] : 2;
             }
-            remaining -= spent;
         }
-
-        Allocate(i =>
+        var remaining = Math.Floor(viewport - sizes.Sum());
+        var total = stretch.Sum();
+        if (remaining <= 0 || total <= 0) return sizes;
+        double cumulative = 0, spent = 0;
+        for (int i = 0; i < sizes.Length; i++)
         {
-            var ideal = i < preferred.Length ? preferred[i] : 100;
-            return manual.ContainsKey(keys[i]) ? 0 : ideal - minimum;
-        });
-        Allocate(i => manual.ContainsKey(keys[i]) ? 0 : remaining * (i < weights.Length ? weights[i] : 2));
+            cumulative += stretch[i];
+            var next = Math.Round(remaining * cumulative / total);
+            sizes[i] += next - spent;
+            spent = next;
+        }
         return sizes;
+    }
+
+    static double ContentWidth(DataGrid table, DataGridColumn column, IEnumerable<string> values, TextBlock? sample = null)
+    {
+        var text = new TextBlock
+        {
+            FontSize = sample?.FontSize ?? Math.Max(15, table.FontSize),
+            FontFamily = sample?.FontFamily ?? table.FontFamily,
+            FontWeight = sample?.FontWeight ?? table.FontWeight
+        };
+        double Measure(string value)
+        {
+            text.Text = value;
+            text.Measure(Size.Infinity);
+            return text.DesiredSize.Width;
+        }
+        var padding = Math.Max(42, (sample?.Margin.Left ?? 0) + (sample?.Margin.Right ?? 0) + 16);
+        var title = (column.Header as TextBlock)?.Text ?? column.Header?.ToString() ?? "";
+        var required = Measure(title) + 40;
+        foreach (var value in values.Distinct(StringComparer.Ordinal))
+            if (value.Length > 0) required = Math.Max(required, Measure(value) + padding);
+        return Math.Max(column.MinWidth, Math.Ceiling(required));
     }
 
     static void EnableSizing(DataGrid table, Func<object, DataGridColumn, string> value, Action<DataGridColumn>? resized = null)
@@ -73,24 +88,8 @@ public partial class MainWindow
                 // The DataGrid cell theme can override the grid's font and inset the text.
                 var sample = table.GetVisualDescendants().OfType<DataGridRow>()
                     .Select(row => col.GetCellContent(row) as TextBlock).FirstOrDefault(t => t != null);
-                var text = new TextBlock
-                {
-                    FontSize = sample?.FontSize ?? table.FontSize,
-                    FontFamily = sample?.FontFamily ?? table.FontFamily,
-                    FontWeight = sample?.FontWeight ?? table.FontWeight
-                };
-                var padding = Math.Max(42, (sample?.Margin.Left ?? 0) + (sample?.Margin.Right ?? 0) + 16);
-                double Measure(string content)
-                {
-                    text.Text = content;
-                    text.Measure(Size.Infinity);
-                    return text.DesiredSize.Width;
-                }
-                var title = (col.Header as TextBlock)?.Text ?? col.Header?.ToString() ?? "";
-                var required = Measure(title) + 40;
-                foreach (var row in table.ItemsSource.Cast<object>())
-                    required = Math.Max(required, Measure(value(row, col)) + padding);
-                col.Width = new DataGridLength(Math.Clamp(Math.Ceiling(required), col.MinWidth, 900));
+                var values = table.ItemsSource.Cast<object>().Select(row => value(row, col));
+                col.Width = new DataGridLength(Math.Min(10000, ContentWidth(table, col, values, sample)));
                 resized?.Invoke(col);
                 return;
             }

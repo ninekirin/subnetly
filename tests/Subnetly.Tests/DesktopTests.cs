@@ -17,6 +17,48 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void NarrowTableFitsHeadersAndOffscreenValuesAndScrolls()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var db = new Store(Path.Combine(dir.FullName, "width.subnetly"), true);
+            db.Save(new(0, "A", "Lab", new("10.111.241.0/24")));
+            const string field = "Parking Lot / 充电设备车位编号";
+            const string description = "Long description beyond the first visible rows — 车位 200";
+            db.Define(new(field, []));
+            db.Save(db.Subnets().Single(), new Entry(Network.Parse("10.111.241.200"), State.Assigned,
+                Port: "TenGigabitEthernet1/0/48", Description: description));
+            var window = new MainWindow(new Workspace(db)) { Width = 860 };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                var table = window.GetLogicalDescendants().OfType<DataGrid>().Single();
+                var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
+                Assert.Equal(7, table.Columns.Count);
+                Assert.True(table.Columns.Sum(c => c.ActualWidth) > table.Bounds.Width);
+                Assert.Contains(table.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>(),
+                    bar => bar.Orientation == Avalonia.Layout.Orientation.Horizontal && bar.IsVisible && bar.Maximum > 0);
+                for (int i = 0; i < table.Columns.Count; i++)
+                {
+                    var col = table.Columns[i];
+                    var header = Assert.IsType<TextBlock>(col.Header);
+                    foreach (var value in rows.Select(r => r.Cells[i]).Append(header.Text!).Distinct())
+                    {
+                        var probe = new TextBlock { Text = value, FontSize = table.FontSize, FontFamily = table.FontFamily };
+                        probe.Measure(Size.Infinity);
+                        Assert.True(col.ActualWidth >= probe.DesiredSize.Width + 24, value);
+                    }
+                }
+                Assert.Empty(db.View.Widths);
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public async Task UpdateDialogOpensBeforeResponseAndCancelsSlowProxyRequest()
     {
         var dir = Directory.CreateTempSubdirectory();
@@ -89,14 +131,14 @@ public class DesktopTests
     }
 
     [Fact]
-    public void AutomaticColumnsYieldSpaceToManualWidths()
+    public void AutomaticColumnsKeepContentWidthWhenViewportShrinks()
     {
         string[] keys = ["ip", "mac", "host", "status", "port", "description"];
         var widths = new Dictionary<string, double> { ["host"] = 228 };
         foreach (var viewport in new[] { 918, 618, 558, 1100 })
         {
-            var sizes = MainWindow.FitWidths(keys, widths, viewport);
-            Assert.Equal(viewport, sizes.Sum());
+            var sizes = MainWindow.FitWidths(keys, widths, viewport, [136, 168, 104, 90, 104, 130]);
+            Assert.Equal(Math.Max(viewport, 856), sizes.Sum());
             Assert.All(sizes, width => Assert.True(width >= 65));
             Assert.Equal(228, sizes[2]);
         }
@@ -106,8 +148,8 @@ public class DesktopTests
     public void ManualWidthsSurviveWhenScrollingIsNecessary()
     {
         var sizes = MainWindow.FitWidths(["ip", "host", "description"],
-            new() { ["ip"] = 160, ["description"] = 300 }, 400);
-        Assert.Equal(new double[] { 160, 65, 300 }, sizes);
+            new() { ["ip"] = 160, ["description"] = 300 }, 400, [136, 104, 130]);
+        Assert.Equal(new double[] { 160, 104, 300 }, sizes);
     }
 
     [AvaloniaFact]

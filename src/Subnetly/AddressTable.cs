@@ -57,6 +57,7 @@ public partial class MainWindow
         var table = new DataGrid
         {
             AutoGenerateColumns = false,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             IsReadOnly = true,
             CanUserResizeColumns = true,
             CanUserReorderColumns = false,
@@ -68,17 +69,33 @@ public partial class MainWindow
         };
         string[] keys = [.. standardColumns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
+        var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
+        // Measure once per page, including rows outside the virtualized viewport.
+        double[]? measured = null;
         void FitColumns()
         {
             var available = table.Bounds.Width;
             if (available <= 0) return;
-            var sizes = FitWidths(keys, widths, available);
+            measured ??= keys.Select((key, i) =>
+                ContentWidth(table, columnsByKey[key], rows.Select(row => row.Cells[i]))).ToArray();
+            var sizes = FitWidths(keys, widths, available, measured);
             for (int i = 0; i < keys.Length; i++)
             {
                 var column = columnsByKey[keys[i]];
                 if (Math.Abs(column.Width.Value - sizes[i]) > .01)
                     column.Width = new DataGridLength(sizes[i]);
             }
+
+            // Keep a scrollable area even when the saved frozen columns are wider than the window.
+            var frozen = 0;
+            double space = available;
+            foreach (var i in Enumerable.Range(0, keys.Length).Where(i => pinned.Contains(keys[i])))
+            {
+                space -= sizes[i];
+                if (space < 80 && sizes.Sum() > available) break;
+                frozen++;
+            }
+            if (table.FrozenColumnCount != frozen) table.FrozenColumnCount = frozen;
         }
         foreach (int i in Enumerable.Range(0, titles.Length).OrderByDescending(i => pinned.Contains(keys[i])))
         {
@@ -108,7 +125,7 @@ public partial class MainWindow
                 table.FrozenColumnCount = 0;
                 var ordered = keys.OrderByDescending(pinned.Contains).Select(k => columnsByKey[k]).ToArray();
                 for (int columnIndex = 0; columnIndex < ordered.Length; columnIndex++) ordered[columnIndex].DisplayIndex = columnIndex;
-                table.FrozenColumnCount = keys.Count(pinned.Contains);
+                FitColumns();
                 pin.Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn");
             };
             var col = new AddressColumn(key == "standard:Mac")
@@ -122,7 +139,6 @@ public partial class MainWindow
             columnsByKey.Add(key, col);
             table.Columns.Add(col);
         }
-        table.FrozenColumnCount = keys.Count(pinned.Contains);
         var indices = keys.Select((key, i) => (key, i)).ToDictionary(x => columnsByKey[x.key], x => x.i);
         fitCurrentColumns = FitColumns;
         table.SizeChanged += (_, e) =>
@@ -138,7 +154,6 @@ public partial class MainWindow
         });
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 2, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };
-        var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields); return r; }).ToList();
         bool Match(AddressRow r) => column.SelectedIndex < 0 || r.Cells[column.SelectedIndex].Contains(Value(query), StringComparison.OrdinalIgnoreCase);
         void Filter() => table.ItemsSource = rows.Where(Match).ToList();
         column.SelectionChanged += (_, _) => Filter();
@@ -201,6 +216,8 @@ public partial class MainWindow
             var item = vm.Visible().FirstOrDefault(e => e.Address == address);
             if (item == null) rows.Remove(row); else row.Update(subnet, item, fields);
             if (item == null || !Match(row)) Filter();
+            measured = null;
+            FitColumns();
             UpdateSelection();
         };
         columnFilters.Content = Flow(column, query);
