@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>Assets/Subnetly.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>0.15.1</Version>
+    <Version>0.15.2</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
