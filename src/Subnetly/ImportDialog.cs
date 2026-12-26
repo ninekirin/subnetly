@@ -108,7 +108,7 @@ public partial class MainWindow
             catch (FileVersionException error)
             {
                 IsEnabled = true;
-                if (!await ConfirmUpgrade(path, error, false)) return;
+                if (!await ConfirmUpgrade(path, error)) return;
                 IsEnabled = false;
                 await Task.Run(() => plan.Create(path, replace, upgrade: true));
             }

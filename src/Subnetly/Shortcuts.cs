@@ -16,6 +16,7 @@ public partial class MainWindow
         ["CloseFile"] = new(Key.W, Mod),
         ["Open"] = new(Key.O, Mod),
         ["Add"] = new(Key.N, Mod),
+        ["SaveAs"] = new(Key.S, Mod | KeyModifiers.Shift),
         ["Save"] = new(Key.S, Mod),
         ["GlobalFind"] = new(Key.F, Mod | KeyModifiers.Shift),
         ["Search"] = new(Key.F, Mod),
@@ -31,8 +32,9 @@ public partial class MainWindow
         ["Discover"] = new(Key.D, Mod | KeyModifiers.Shift),
         ["Settings"] = new(Key.OemComma, Mod)
     };
-    static readonly string[] EditKeys = ["Undo", "Redo", "Add", "Save", "Search", "GlobalFind", "Grid", "Table", "ResetWidths"];
-    static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "Fields", "Settings", "CheckUpdates", "About"];
+    static readonly string[] FileKeys = ["New", "Open", "SaveAs", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
+    static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "Save", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
+    static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "-", "Fields", "Settings", "-", "CheckUpdates", "About"];
     Action? saveEditor;
 
     static string Hint(string key)
@@ -64,7 +66,7 @@ public partial class MainWindow
     bool Enabled(string key) => key switch
     {
         "ResetWidths" => vm.IsOpen && vm.Data.View.Widths.Count > 0,
-        "GlobalFind" or "Backup" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
+        "GlobalFind" or "SaveAs" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
         "Save" => inspector.Content != null && saveEditor != null,
         "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
         "Undo" => vm.IsOpen && vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
@@ -122,6 +124,7 @@ public partial class MainWindow
         var menu = new MenuFlyout();
         foreach (var key in keys)
         {
+            if (key == "-") { menu.Items.Add(new Separator()); continue; }
             var item = new MenuItem { Header = MenuTitle(key), InputGesture = Shortcuts.GetValueOrDefault(key), IsEnabled = Enabled(key) };
             item.Click += (_, _) => InvokeCommand(key);
             menu.Opening += (_, _) => item.IsEnabled = Enabled(key);

@@ -300,7 +300,8 @@ public class DesktopTests
             window.UpdateLayout();
             var files = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Data")));
             var menu = Assert.IsType<MenuFlyout>(files.Flyout);
-            foreach (var key in new[] { "Excel", "Export", "ReadExcel" })
+            Assert.Equal(3, menu.Items.OfType<Separator>().Count());
+            foreach (var key in new[] { "SaveAs", "Excel", "Export", "ReadExcel" })
                 Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.IsEnabled && Equals(item.Header, Texts.T(key)));
             Assert.Contains(menu.Items.OfType<MenuItem>(), item => item.IsEnabled &&
                 Equals(item.Header, Texts.T(OperatingSystem.IsMacOS() ? "Finder" : "Reveal")));

@@ -65,6 +65,7 @@ public partial class MainWindow
             menu.Opening += (_, _) => RefreshNativeCommands();
             foreach (var key in keys)
             {
+                if (key == "-") { menu.Items.Add(new NativeMenuItemSeparator()); continue; }
                 var item = new NativeMenuItem(MenuTitle(key)) { Gesture = Shortcuts.GetValueOrDefault(key) };
                 item.Click += (_, _) => InvokeCommand(key);
                 menu.Items.Add(item);
@@ -78,7 +79,6 @@ public partial class MainWindow
         menuBar = bar;
     }
 
-    static readonly string[] FileKeys = ["New", "Open", "Reveal", "DefaultApp", "CloseFile", "Backup", "Restore", "ReadExcel", "Import", "Excel", "Export"];
     void Sidebar(DockPanel side)
     {
         bool sameFile = shownStore == vm.Data;

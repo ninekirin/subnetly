@@ -10,8 +10,7 @@ Tag|Simplify your address space.|轻松管理地址空间。|輕鬆管理位址�
 Brand|Powered by Kirin|Powered by Kirin|Powered by Kirin|Powered by Kirin
 New|New file|新建文件|新增檔案|新增檔案
 Open|Open file|打开文件|開啟檔案|開啟檔案
-Backup|Back up|备份|備份|備份
-Restore|Restore as new file|恢复为新文件|還原為新檔案|還原為新檔案
+SaveAs|Save As…|另存为…|另存為…|另存新檔…
 Import|Import CSV|导入 CSV|匯入 CSV|匯入 CSV
 Excel|Export all subnets to Excel…|导出全部子网到 Excel…|匯出所有子網至 Excel…|匯出所有子網路至 Excel…
 ExcelLimit|Excel supports 1,048,574 records and 32,767 characters per cell. Use CSV for larger data.|Excel 最多可导出 1,048,574 条记录，每格最多 32,767 个字符。数据超限时请使用 CSV。|Excel 最多可匯出 1,048,574 筆記錄，每格最多 32,767 個字元。超出限制時請使用 CSV。|Excel 最多可匯出 1,048,574 筆紀錄，每格最多 32,767 個字元。超出限制時請使用 CSV。
@@ -141,7 +140,6 @@ LessDetails|Hide details|收起详情|收起詳情|收合詳細資料
 Upgrade|Upgrade file|升级文件|升級檔案|升級檔案
 UpgradeWarning|Upgrade file format {0} to {1}? Older apps may not open the upgraded file or preserve later changes.|是否将文件格式从 {0} 升级至 {1}？旧版应用可能无法打开升级后的文件，或丢失升级后的更改。|是否將檔案格式從 {0} 升級至 {1}？舊版應用程式可能無法開啟升級後的檔案，或遺失升級後的變更。|是否將檔案格式從 {0} 升級至 {1}？舊版應用程式可能無法開啟升級後的檔案，或遺失升級後的變更。
 UpgradeBackup|A timestamped backup will be saved beside the original before upgrading.|升级前会在原文件所在目录保存带时间戳的备份。|升級前會在原檔案所在目錄儲存附有時間戳記的備份。|升級前會在原檔案所在目錄儲存附有時間戳記的備份。
-UpgradeCopy|Only the restored copy will be upgraded. The backup stays unchanged.|仅升级恢复出的副本，备份保持不变。|只升級還原的副本，備份保持不變。|只升級還原的副本，備份保持不變。
 NewerFormat|Unsupported file format version. Open it with a compatible version of Subnetly.|文件格式版本不受支持，请使用兼容版本的 Subnetly 打开。|不支援此檔案格式版本，請使用相容版本的 Subnetly 開啟。|不支援此檔案格式版本，請使用相容版本的 Subnetly 開啟。
 AutoWidth|Reset to automatic width|恢复自动列宽|還原自動欄寬|還原自動欄寬
 LookupVendor|MAC vendor lookup|MAC 厂商查询|MAC 廠商查詢|MAC 廠商查詢

@@ -198,21 +198,19 @@ public sealed partial class Store : IDisposable
         tx.Commit();
     }
 
-    public static void RestoreCopy(string source, string destination, bool upgrade = false)
+    internal Store SaveAs(string destination)
     {
-        // Copy before migrating a legacy file. The backup stays byte-for-byte intact.
-        using var original = new SqliteConnection(new SqliteConnectionStringBuilder
-        { DataSource = source, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
-        original.Open();
-        using var check = original.CreateCommand();
-        check.CommandText = "PRAGMA application_id";
-        if ((long)check.ExecuteScalar()! != 1397637716) throw new InvalidDataException();
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (System.IO.Path.GetFullPath(Path).Equals(System.IO.Path.GetFullPath(destination), comparison)
+            || new[] { "-wal", "-shm", "-journal" }.Any(suffix => File.Exists(destination + suffix)))
+            throw new IOException();
         var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            using (var target = new Store(temp, true)) original.BackupDatabase(target.db);
-            using (var migrated = new Store(temp, false, upgrade, false)) _ = migrated.Subnets();
-            File.Move(temp, destination);
+            Backup(temp);
+            using (var check = new Store(temp)) _ = check.Subnets();
+            File.Move(temp, destination, true);
+            return new Store(destination);
         }
         finally { File.Delete(temp); }
     }

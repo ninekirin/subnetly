@@ -179,7 +179,7 @@ public class LocalNetworkTests
 public class CompatibilityTests
 {
     [Fact]
-    public void RestoreMigratesOnlyTheCopyAndCsvKeepsExtendedMetadata()
+    public void UpgradePreservesOriginalBackupAndCsvKeepsExtendedMetadata()
     {
         var dir = Directory.CreateTempSubdirectory();
         try
@@ -198,13 +198,18 @@ public class CompatibilityTests
                 """;
                 cmd.ExecuteNonQuery();
             }
-            var bytes = File.ReadAllBytes(source);
             Assert.Throws<FileVersionException>(() => new Store(source));
-            Assert.Throws<FileVersionException>(() => Store.RestoreCopy(source, source + ".copy"));
-            Assert.False(File.Exists(source + ".copy"));
-            Store.RestoreCopy(source, source + ".copy", upgrade: true);
-            Assert.Equal(bytes, File.ReadAllBytes(source));
-            using var db = new Store(source + ".copy");
+            using var db = Store.Upgrade(source);
+            var backup = Assert.Single(Directory.GetFiles(dir.FullName, "*.v0.*.subnetly"));
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={backup};Pooling=False"))
+            {
+                conn.Open();
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "PRAGMA user_version";
+                Assert.Equal(0L, cmd.ExecuteScalar());
+                cmd.CommandText = "SELECT mac FROM entries";
+                Assert.Equal("1234.5678.abcd", cmd.ExecuteScalar());
+            }
             var subnet = Assert.Single(db.Subnets());
             var record = Assert.Single(db.Entries(subnet));
             Assert.Equal("12:34:56:78:AB:CD", record.Mac);

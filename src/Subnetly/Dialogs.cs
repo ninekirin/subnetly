@@ -210,12 +210,12 @@ public partial class MainWindow
         _ = Dialog("Calc", body).ShowDialog(this);
     }
 
-    async Task<bool> ConfirmUpgrade(string path, FileVersionException error, bool restoring)
+    async Task<bool> ConfirmUpgrade(string path, FileVersionException error)
     {
         if (error.Version is < 0 or > Store.FormatVersion) throw error;
         var warning = Label(string.Format(T("UpgradeWarning"), error.Version, Store.FormatVersion));
         warning.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-        var note = Label(T(restoring ? "UpgradeCopy" : "UpgradeBackup"));
+        var note = Label(T("UpgradeBackup"));
         note.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var body = Stack(Label(Path.GetFileName(path), 16, true), warning, note);
         var dialog = Dialog("Upgrade", body, 460);
@@ -223,22 +223,16 @@ public partial class MainWindow
         return await dialog.ShowDialog<bool>(this);
     }
 
-    internal async Task OpenDatabase(string path, string? restoreTo = null)
+    internal async Task OpenDatabase(string path)
     {
         try
         {
-            Store Open(bool upgrade)
-            {
-                if (restoreTo == null) return upgrade ? Store.Upgrade(path) : new Store(path);
-                Store.RestoreCopy(path, restoreTo, upgrade);
-                return new Store(restoreTo);
-            }
             Store store;
-            try { store = Open(false); }
+            try { store = new Store(path); }
             catch (FileVersionException error)
             {
-                if (!await ConfirmUpgrade(path, error, restoreTo != null)) return;
-                store = Open(true);
+                if (!await ConfirmUpgrade(path, error)) return;
+                store = Store.Upgrade(path);
             }
             vm.Open(store);
             Build();
@@ -269,7 +263,7 @@ public partial class MainWindow
             var ext = key switch { "Excel" => "xlsx", "Import" or "Export" => "csv", _ => "subnetly" };
             var type = new FilePickerFileType(ext) { Patterns = [$"*.{ext}"] };
             string? source = null;
-            if (key is "Open" or "Import" or "Restore")
+            if (key is "Open" or "Import")
             {
                 var pick = await StorageProvider.OpenFilePickerAsync(new() { Title = T(key), FileTypeFilter = [type] });
                 source = pick.FirstOrDefault()?.TryGetLocalPath();
@@ -302,9 +296,20 @@ public partial class MainWindow
             switch (key)
             {
                 case "New": vm.Open(new Store(path, true)); Build(); break;
-                case "Backup": vm.Data.Backup(path); break;
-                case "Restore":
-                    await OpenDatabase(source!, path); break;
+                case "SaveAs":
+                    var destination = WorkbookImport.Destination(path);
+                    if (File.Exists(destination) && destination != path)
+                    {
+                        var body = Stack(Label(T("ReplaceAsk")), Label(Path.GetFileName(destination)));
+                        var prompt = Dialog("SaveAs", body);
+                        body.Children.Add(Row(Btn("Cancel", () => prompt.Close(false)), Btn("Replace", () => prompt.Close(true), true)));
+                        if (!await prompt.ShowDialog<bool>(this)) return;
+                    }
+                    var current = vm.Current?.Id;
+                    vm.Open(vm.Data.SaveAs(destination));
+                    if (current != null) vm.Select(vm.Data.Subnets().First(s => s.Id == current));
+                    Build();
+                    break;
                 case "Excel":
                 case "Export":
                     await Task.Run(() =>

@@ -8,6 +8,20 @@ public class StoreTests : IDisposable
     public void Dispose() => Directory.Delete(dir, true);
 
     [Fact]
+    public void SaveAsSwitchesToIndependentCopy()
+    {
+        using var db = new Store(FileName, true);
+        db.Save(subnet);
+        Assert.Throws<IOException>(() => db.SaveAs(FileName));
+        var path = FileName + ".copy";
+        File.WriteAllText(path, "old");
+        using var copy = db.SaveAs(path);
+        copy.Save(Assert.Single(copy.Subnets()), new Entry(3, State.Assigned));
+        Assert.Empty(db.Entries(Assert.Single(db.Subnets())));
+        Assert.Single(copy.Entries(copy.Subnets()[0]));
+    }
+
+    [Fact]
     public void TableSettingsBelongToTheFileAndSurviveUndo()
     {
         using (var db = new Store(FileName, true))
