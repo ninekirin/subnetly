@@ -166,8 +166,16 @@ public class DesktopTests
             }
             Assert.True(vm.Table);
             Assert.Single(Controls<DataGrid>());
+            (double? Left, double? Right) HeaderEdges()
+            {
+                var search = Controls<TextBox>().Single(b => b.Watermark == Texts.T("Search"));
+                var more = Controls<Button>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("SubnetActions")));
+                return (search.TranslatePoint(default, window)?.X, more.TranslatePoint(default, window)?.X);
+            }
+            var edges = HeaderEdges();
             Click("Grid");
             window.UpdateLayout();
+            Assert.Equal(edges, HeaderEdges());
             var grid = Controls<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
             Assert.Equal(256, grid.Children.Count);
             var cell = grid.Children[5];

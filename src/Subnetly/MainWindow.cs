@@ -109,6 +109,7 @@ public partial class MainWindow : Window
         Title = vm.IsOpen ? Path.GetFileName(vm.Data.Path) : "Subnetly";
         SetMenus();
         Content = null;
+        matrixScroll = null;
         inspector = new(); center = new(); footer = Label("");
         search = null;
         saveEditor = null;

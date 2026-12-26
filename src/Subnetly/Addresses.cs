@@ -20,6 +20,8 @@ public partial class MainWindow
         return e.Status.ToString();
     }
 
+    ScrollViewer? matrixScroll;
+
     void ShowAddresses()
     {
         var s = vm.Current!;
@@ -92,23 +94,23 @@ public partial class MainWindow
         layout.Margin = new(18, 14, 18, 0);
         layout.Spacing = 10;
         refreshTable = null;
+        matrixScroll = null;
+        var panel = new DockPanel();
+        var header = new ScrollViewer { Content = layout };
+        panel.SizeChanged += (_, _) => header.MaxHeight = Math.Max(110, panel.Bounds.Height * .48);
+        Attach(panel, header);
         if (vm.Table)
-        {
-            var panel = new DockPanel();
-            var header = new ScrollViewer { Content = layout };
-            panel.SizeChanged += (_, _) => header.MaxHeight = Math.Max(110, panel.Bounds.Height * .48);
-            Attach(panel, header);
             panel.Children.Add(area);
-            center.Content = panel;
-        }
         else
         {
             layout.Children.Add(legend);
-            layout.Children.Add(area);
-            var scroll = Scroll(layout);
-            scroll.SizeChanged += (_, _) => layout.Width = Math.Max(520, scroll.Bounds.Width - 52);
-            center.Content = scroll;
+            // Only the grid needs a minimum width and horizontal scrolling.
+            var scroll = matrixScroll = Scroll(area);
+            scroll.Margin = new(18, 10, 18, 0);
+            scroll.SizeChanged += (_, _) => area.Width = Math.Max(520, scroll.Bounds.Width);
+            panel.Children.Add(scroll);
         }
+        center.Content = panel;
 
         void Render()
         {
@@ -237,7 +239,7 @@ public partial class MainWindow
     {
         try
         {
-            var offset = (center.Content as ScrollViewer)?.Offset ?? default;
+            var offset = matrixScroll?.Offset ?? default;
             var previous = vm.Data.Entries(s, e.Address, e.Address).FirstOrDefault() ?? new Entry(e.Address);
             if (previous != e) vm.Data.Change(() => vm.Data.Save(s, e));
             UpdateHistory();
@@ -254,7 +256,7 @@ public partial class MainWindow
             {
                 ShowAddresses();
                 UpdateLayout();
-                if (center.Content is ScrollViewer scroll) scroll.Offset = offset;
+                if (matrixScroll != null) matrixScroll.Offset = offset;
             }
             if (keepOpen)
             {
