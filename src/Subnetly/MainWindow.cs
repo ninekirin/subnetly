@@ -21,7 +21,16 @@ public partial class MainWindow : Window
     static readonly IBrush Line = Brush.Parse("#31828DAA");
     static readonly KeyModifiers Mod = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
-    public MainWindow() : this(new Workspace()) { }
+    internal async Task StartAsync(string? document)
+    {
+        try
+        {
+            var path = document ?? vm.StartupFile();
+            if (path != null) await OpenDatabase(path);
+            else if (vm.IsOpen) Build();
+        }
+        catch (Exception ex) { Error(this, ex); }
+    }
 
     public MainWindow(Workspace workspace)
     {
@@ -35,11 +44,6 @@ public partial class MainWindow : Window
         Width = 1220; Height = 870; MinWidth = 860; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Closed += (_, _) => vm.Dispose();
-        Opened += async (_, _) =>
-        {
-            if (vm.PendingFile != null) await OpenDatabase(vm.PendingFile);
-            else if (vm.OpenFailed) Error(this, new IOException());
-        };
         SizeChanged += (_, _) =>
         {
             if (inspector.Content is DockPanel frame) frame.MaxWidth = EditorLimit();

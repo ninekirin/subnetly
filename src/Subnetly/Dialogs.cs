@@ -103,6 +103,40 @@ public partial class MainWindow
     void DeleteSubnet(Subnet s) => Form("Delete", Stack(Label(s.Net.ToString(), 18, true), Label(T("Confirm"))),
         () => { vm.Data.Change(() => vm.Data.Delete(s)); vm.Select(vm.Data.Subnets().FirstOrDefault()); }, "Delete");
 
+    void DefaultApp()
+    {
+        var key = OperatingSystem.IsMacOS() ? "AssociateMac" : OperatingSystem.IsWindows() ? "AssociateWindows" : "AssociateLinux";
+        var hint = Label(T(key));
+        hint.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        var body = Stack(hint);
+        var dialog = Dialog("DefaultApp", body, 480);
+        var script = Path.Combine(AppContext.BaseDirectory, "register-subnetly.sh");
+        if (OperatingSystem.IsLinux() && File.Exists(script))
+        {
+            var apply = Btn("SetDefault", () => { }, true);
+            apply.Click += async (_, _) =>
+            {
+                apply.IsEnabled = false;
+                try
+                {
+                    var start = new ProcessStartInfo("/bin/sh") { ArgumentList = { script }, UseShellExecute = false };
+                    using var process = Process.Start(start)!;
+                    await process.WaitForExitAsync();
+                    if (process.ExitCode != 0) throw new IOException();
+                    hint.Text = T("Associated");
+                }
+                catch (Exception ex)
+                {
+                    apply.IsEnabled = true;
+                    if (dialog.IsVisible) Error(dialog, ex);
+                }
+            };
+            body.Children.Add(apply);
+        }
+        body.Children.Add(Btn("Close", dialog.Close));
+        _ = dialog.ShowDialog(this);
+    }
+
     void Settings()
     {
         var languages = new ComboBox

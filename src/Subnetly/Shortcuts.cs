@@ -85,6 +85,7 @@ public partial class MainWindow
                 }
                 else Step(key == "Redo");
                 break;
+            case "DefaultApp": DefaultApp(); break;
             case "CloseFile": vm.CloseFile(); Build(); break;
             case "Add": SubnetForm(null); break;
             case "Save": saveEditor?.Invoke(); break;

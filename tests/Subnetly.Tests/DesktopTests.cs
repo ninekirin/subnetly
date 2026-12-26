@@ -427,3 +427,15 @@ public class DragTests
         finally { window.Close(); }
     }
 }
+
+public class DocumentTests
+{
+    [Fact]
+    public void ShellArgumentsPreserveSpacesAndIgnoreOtherFiles()
+    {
+        var path = Path.GetFullPath("My folder/办公网络.SUBNETLY");
+        Assert.Equal(path, App.DocumentPath(["unrelated.xlsx", path]));
+        Assert.Null(App.DocumentPath(["other.txt"]));
+        Assert.Null(App.DocumentPath(null));
+    }
+}

@@ -31,8 +31,6 @@ public partial class Workspace : ObservableObject, IDisposable
         Select(null);
     }
     string? shownPath;
-    internal string? PendingFile { get; }
-    public bool OpenFailed { get; }
     [ObservableProperty] private Subnet? current;
     [ObservableProperty] private long page;
     [ObservableProperty] private string query = "";
@@ -70,21 +68,15 @@ public partial class Workspace : ObservableObject, IDisposable
     {
         Options = Preferences.Load();
         Texts.Language = Options.Language;
-        if (Options.Closed) return;
-        if (Options.FileName.Length > 0)
-        {
-            try { Open(new Store(Options.FileName)); return; }
-            catch (FileVersionException) { PendingFile = Options.FileName; return; }
-            catch { OpenFailed = true; }
-        }
+    }
+
+    internal string? StartupFile()
+    {
+        if (Options.Closed) return null;
+        if (Options.FileName.Length > 0) return Options.FileName;
         var path = Path.Combine(Preferences.Home, "Subnetly.subnetly");
-        try { Open(new Store(path, !File.Exists(path))); }
-        catch (FileVersionException) { PendingFile = path; }
-        catch
-        {
-            OpenFailed = true;
-            Open(new Store(Path.Combine(Preferences.Home, $"{Guid.NewGuid()}.subnetly"), true));
-        }
+        if (!File.Exists(path)) Open(new Store(path, true));
+        return IsOpen ? null : path;
     }
 
     public void Open(Store db)

@@ -155,3 +155,9 @@ PrivateVendor|Registration withheld|注册信息未公开|註冊資料未公開|
 VendorSource|Offline lookup using IEEE public registrations|使用 IEEE 公开注册信息离线查询|使用 IEEE 公開註冊資料離線查詢|使用 IEEE 公開註冊資料離線查詢
 FileFormat|Current file format version|当前文件格式版本|目前檔案格式版本|目前檔案格式版本
 ResetWidths|Reset all column widths|恢复全部自动列宽|還原所有自動欄寬|還原所有自動欄寬
+DefaultApp|Default app for .subnetly files…|设置 .subnetly 默认打开方式…|設定 .subnetly 預設開啟方式…|設定 .subnetly 預設開啟方式…
+AssociateMac|Move Subnetly.app to Applications. In Finder, select a .subnetly file and press ⌘I. Under Open with, choose Subnetly, then Change All.|将 Subnetly.app 移到“应用程序”。在访达中选中一个 .subnetly 文件，按 ⌘I，在“打开方式”中选择 Subnetly，再点击“全部更改”。|將 Subnetly.app 移至「應用程式」。在 Finder 選取 .subnetly 檔案，按 ⌘I，在「開啟方式」選擇 Subnetly，然後按「全部更改」。|將 Subnetly.app 移至「應用程式」。在 Finder 選取 .subnetly 檔案，按 ⌘I，在「打開方式」選擇 Subnetly，再按「全部更改」。
+AssociateWindows|Keep the application folder in a permanent location. Right-click a .subnetly file, select Open with → Choose another app, browse to Subnetly.exe and select Always.|将应用文件夹放在固定位置。右键单击 .subnetly 文件，选择“打开方式 → 选择其他应用”，浏览到 Subnetly.exe，选择“始终”。|將應用程式資料夾放在固定位置。右鍵按 .subnetly 檔案，選擇「開啟方式 → 選擇其他應用程式」，瀏覽至 Subnetly.exe 並選擇「一律」。|將應用程式資料夾放在固定位置。以滑鼠右鍵按一下 .subnetly 檔案，選擇「開啟方式 → 選擇其他應用程式」，瀏覽至 Subnetly.exe 並選擇「一律」。
+AssociateLinux|Keep the application folder in a permanent location. Set this copy as the default for your account using the included register-subnetly.sh script. Requires shared-mime-info and xdg-utils.|将应用文件夹放在固定位置。使用随附的 register-subnetly.sh 将当前版本设为本用户的默认应用。需要 shared-mime-info 和 xdg-utils。|將應用程式資料夾放在固定位置。使用隨附的 register-subnetly.sh 為目前使用者設定預設應用程式。需要 shared-mime-info 和 xdg-utils。|將應用程式資料夾放在固定位置。使用隨附的 register-subnetly.sh 為目前使用者設定預設應用程式。需要 shared-mime-info 和 xdg-utils。
+SetDefault|Set as default|设为默认应用|設為預設應用程式|設為預設應用程式
+Associated|Default app updated.|默认应用已更新。|已更新預設應用程式。|已更新預設應用程式。

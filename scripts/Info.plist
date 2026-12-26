@@ -5,6 +5,23 @@
 <key>CFBundleExecutable</key><string>Subnetly</string>
 <key>CFBundleIconFile</key><string>Subnetly.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleDocumentTypes</key>
+<array><dict>
+    <key>CFBundleTypeName</key><string>Subnetly</string>
+    <key>CFBundleTypeRole</key><string>Editor</string>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>LSItemContentTypes</key><array><string>com.kirin.subnetly.document</string></array>
+</dict></array>
+<key>UTExportedTypeDeclarations</key>
+<array><dict>
+    <key>UTTypeIdentifier</key><string>com.kirin.subnetly.document</string>
+    <key>UTTypeDescription</key><string>Subnetly</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+        <key>public.filename-extension</key><array><string>subnetly</string></array>
+        <key>public.mime-type</key><string>application/x-subnetly</string>
+    </dict>
+</dict></array>
 <key>CFBundleVersion</key><string>15</string>
 <key>CFBundleShortVersionString</key><string>0.8.0</string>
 <key>NSLocalNetworkUsageDescription</key><string>Subnetly uses Bonjour to find devices on the local network you select.</string>

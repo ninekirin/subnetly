@@ -38,6 +38,9 @@ for rid do
     test -s "$out/Subnetly.dll"
     case "$rid" in
         win-*) test -s "$out/Subnetly.exe";;
+        linux-*)
+            cp scripts/register-subnetly.sh "$out/"
+            chmod +x "$out/Subnetly" "$out/register-subnetly.sh";;
         *) chmod +x "$out/Subnetly";;
     esac
     if [ "$(uname)" = Darwin ]; then
