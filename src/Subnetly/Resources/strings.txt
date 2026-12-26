@@ -1,0 +1,60 @@
+key|en-US|zh-CN|zh-HK|zh-TW
+System|System|跟随系统|跟隨系統|跟隨系統
+Light|Light|浅色|淺色|淺色
+Dark|Dark|深色|深色|深色
+Language|Language|语言|語言|語言
+Theme|Theme|主题|主題|主題
+Settings|Settings|设置|設定|設定
+About|About|关于|關於|關於
+Tag|Simplify your address space.|轻松管理地址空间。|輕鬆管理位址空間。|輕鬆管理位址空間。
+Brand|Powered by Kirin|Powered by Kirin|Powered by Kirin|Powered by Kirin
+New|New file|新建文件|新增檔案|新增檔案
+Open|Open file|打开文件|開啟檔案|開啟檔案
+Backup|Back up|备份|備份|備份
+Restore|Restore as new file|恢复为新文件|還原為新檔案|還原為新檔案
+Import|Import CSV|导入 CSV|匯入 CSV|匯入 CSV
+Export|Export CSV|导出 CSV|匯出 CSV|匯出 CSV
+Add|Add subnet|添加子网|新增子網|新增子網路
+Edit|Edit|编辑|編輯|編輯
+Delete|Delete|删除|刪除|刪除
+Confirm|Delete subnet and all its records?|删除子网及其所有记录？|刪除子網及所有記錄？|刪除子網路及所有紀錄？
+Save|Save|保存|儲存|儲存
+Cancel|Cancel|取消|取消|取消
+Close|Close|关闭|關閉|關閉
+Group|Group|分组|群組|群組
+Name|Name|名称|名稱|名稱
+Gateway|Gateway|网关|閘道|閘道
+Vlan|VLAN ID|VLAN ID|VLAN ID|VLAN ID
+Notes|Notes|备注|備註|備註
+Cidr|IPv4 / CIDR|IPv4 / CIDR|IPv4 / CIDR|IPv4 / CIDR
+Calc|Calculator|子网计算器|子網計算機|子網路計算機
+Network|Network|网络地址|網絡位址|網路位址
+Mask|Subnet mask|子网掩码|子網遮罩|子網路遮罩
+Wildcard|Wildcard mask|通配符掩码|萬用遮罩|萬用遮罩
+Broadcast|Broadcast|广播地址|廣播位址|廣播位址
+First|First usable|首个可用地址|首個可用位址|第一個可用位址
+Last|Last usable|末个可用地址|最後可用位址|最後可用位址
+Total|Total addresses|地址总数|位址總數|位址總數
+Usable|Usable|可用数|可用數|可用數
+Used|Utilization|利用率|使用率|使用率
+IP|IP address|IP 地址|IP 位址|IP 位址
+Host|Hostname|主机名|主機名稱|主機名稱
+Mac|MAC address|MAC 地址|MAC 位址|MAC 位址
+Status|Status|状态|狀態|狀態
+Description|Description|描述|描述|描述
+Available|Available|空闲|可用|可用
+Assigned|Assigned|已分配|已分配|已分配
+Reserved|Reserved|预留|預留|保留
+DHCP|DHCP|DHCP|DHCP|DHCP
+All|All|全部|全部|全部
+Grid|Matrix|矩阵|矩陣|矩陣
+Table|Table|表格|表格|表格
+Search|IP or keyword|IP 或关键词|IP 或關鍵字|IP 或關鍵字
+Copy|Copy IP|复制 IP|複製 IP|複製 IP
+Release|Release|释放|釋放|釋放
+Empty|Add a subnet to start|添加子网以开始|新增子網以開始|新增子網路以開始
+None|No matches on this page|本页无匹配地址|本頁沒有相符位址|本頁沒有相符位址
+Invalid|Check the values, address range and duplicates.|请检查输入、地址范围和重复项。|請檢查輸入、位址範圍及重複項。|請檢查輸入、位址範圍及重複項目。
+Error|Operation failed. Check file format and permissions.|操作失败，请检查文件格式和权限。|操作失敗，請檢查檔案格式及權限。|操作失敗，請檢查檔案格式及權限。
+Data|Files|文件|檔案|檔案
+Page|Page|页码|頁碼|頁碼
