@@ -17,6 +17,49 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void ClosedWorkspaceIsCenteredAndPaletteIsIndependentOfAppearance()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var vm = new Workspace(new Store(Path.Combine(dir.FullName, "theme.subnetly"), true));
+            vm.CloseFile();
+            var window = new MainWindow(vm);
+            window.Show();
+            try
+            {
+                Button Find(Window owner, string key) => owner.GetLogicalDescendants().OfType<Button>()
+                    .Single(b => Equals(b.Content, Texts.T(key)));
+                void Click(Window owner, string key) => Find(owner, key).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                window.UpdateLayout();
+                var message = window.GetLogicalDescendants().OfType<TextBlock>().Single(b => b.Text == Texts.T("NoFile"));
+                var actions = Assert.IsType<StackPanel>(Find(window, "Open").Parent);
+                var pane = Assert.IsType<ContentControl>(message.Parent!.Parent);
+                Assert.Equal(Avalonia.Media.TextAlignment.Center, message.TextAlignment);
+                foreach (var item in new Control[] { message, actions })
+                    Assert.Equal(pane.Bounds.Width / 2, item.TranslatePoint(new Point(item.Bounds.Width / 2, 0), pane)!.Value.X, 1.0);
+                Assert.Equal("#ff4165dc", Find(window, "Open").Background!.ToString()!.ToLowerInvariant());
+                Click(window, "Settings");
+                var dialog = window.OwnedWindows.Single();
+                var choices = dialog.GetLogicalDescendants().OfType<RadioButton>().ToArray();
+                Assert.Equal(ThemePalette.All.Length, choices.Length);
+                Assert.True(choices[0].IsChecked);
+                choices[1].IsChecked = true;
+                dialog.GetLogicalDescendants().OfType<ComboBox>().Last().SelectedIndex = 2;
+                Click(dialog, "Save");
+                Assert.Equal(2, vm.Options.Theme);
+                Assert.Equal("Lagoon", vm.Options.Palette);
+                Assert.Equal(ThemePalette.All[1].Primary, Find(window, "Open").Background);
+                var json = System.Text.Json.JsonSerializer.Serialize(vm.Options);
+                Assert.Equal(vm.Options, System.Text.Json.JsonSerializer.Deserialize<Preferences>(json));
+                Assert.Equal("ClassicBlue", System.Text.Json.JsonSerializer.Deserialize<Preferences>("{}")!.Palette);
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void BrandIconStaysBlueAcrossThemeChanges()
     {
         var dir = Directory.CreateTempSubdirectory();

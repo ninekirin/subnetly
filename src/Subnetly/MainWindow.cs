@@ -17,12 +17,7 @@ public partial class MainWindow : Window
     ContentControl statusBar = new();
     TextBox? search;
     static readonly IBrush BrandBlue = Brush.Parse("#4165DC");
-    static readonly IBrush Accent = Brush.Parse("#45494D");
-    static readonly IBrush Tint = Brush.Parse("#10939597");
     static readonly IBrush Line = Brush.Parse("#38939597");
-    // Neutral selection is independent of address state. Translucent tints adapt to both themes.
-    static readonly IBrush Selection = Brush.Parse("#59939597");
-    static readonly IBrush Outline = Brush.Parse("#858789");
     static readonly IBrush[] StateBrushes =
     [
         Brush.Parse("#13939597"), // available
@@ -69,12 +64,13 @@ public partial class MainWindow : Window
         DataContext = vm;
         Width = 1220; Height = 870; MinWidth = 860; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        pulse.Tick += (_, _) => online.Opacity = .72 + .28 * Math.Cos(Environment.TickCount64 * Math.Tau / 2400);
+        pulse.Tick += (_, _) => online.Opacity = .80 + .20 * Math.Cos(Environment.TickCount64 * Math.Tau / 2400);
         Closed += (_, _) => { ResetSignals(); vm.Dispose(); };
         SizeChanged += (_, _) =>
         {
             if (inspector.Content is DockPanel frame) frame.MaxWidth = EditorLimit();
         };
+        ActualThemeVariantChanged += (_, _) => RefreshHighlights();
         KeyDown += HandleKey;
         Build();
     }
@@ -142,6 +138,7 @@ public partial class MainWindow : Window
             2 => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
+        ApplyPalette();
         Title = vm.IsOpen ? Path.GetFileName(vm.Data.Path) : "Subnetly";
         SetMenus();
         Content = null;
@@ -187,10 +184,19 @@ public partial class MainWindow : Window
         root.Children.Add(center);
         Content = root;
         footer.Text = "";
-        if (!vm.IsOpen)
-            center.Content = new Border { Child = Stack(Label(T("NoFile"), 18, true), Row(Btn("Open", () => FileAction("Open"), true), Btn("New", () => FileAction("New")))), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        else if (vm.Current == null)
-            center.Content = new Border { Child = Stack(Label(T("Empty"), 20, true), Btn("Add", () => SubnetForm(null), true)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        if (!vm.IsOpen || vm.Current == null)
+        {
+            var message = Label(T(vm.IsOpen ? "Empty" : "NoFile"), vm.IsOpen ? 20 : 18, true);
+            message.TextAlignment = TextAlignment.Center;
+            var actions = vm.IsOpen ? Row(Btn("Add", () => SubnetForm(null), true)) :
+                Row(Btn("Open", () => FileAction("Open"), true), Btn("New", () => FileAction("New")));
+            actions.HorizontalAlignment = HorizontalAlignment.Center;
+            var empty = Stack(message, actions);
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            empty.VerticalAlignment = VerticalAlignment.Center;
+            empty.Spacing = 16;
+            center.Content = empty;
+        }
         else ShowAddresses();
     }
 

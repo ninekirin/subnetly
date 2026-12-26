@@ -3,7 +3,7 @@ System|System|跟随系统|跟隨系統|跟隨系統
 Light|Light|浅色|淺色|淺色
 Dark|Dark|深色|深色|深色
 Language|Language|语言|語言|語言
-Theme|Theme|主题|主題|主題
+Theme|Appearance|外观模式|外觀模式|外觀模式
 Settings|Settings|设置|設定|設定
 About|About|关于|關於|關於
 Tag|Simplify your address space.|轻松管理地址空间。|輕鬆管理位址空間。|輕鬆管理位址空間。
@@ -213,3 +213,10 @@ PingScope|ICMP Ping checks registered devices and gateways in this range.|ICMP P
 MultipleScope|For multiple ranges or routes larger than /24, ICMP Ping checks registered devices and gateways only.|多个网段或大于 /24 的路由仅检查已登记设备和网关的 ICMP 响应。|多個網段或大於 /24 的路由只檢查已登記裝置和閘道的 ICMP 回應。|多個網段或大於 /24 的路由只檢查已登記裝置和閘道的 ICMP 回應。
 NoRegistered|No registered devices or gateways in the selected ranges.|所选网段内没有已登记的设备或网关。|所選網段內沒有已登記的裝置或閘道。|所選網段內沒有已登記的裝置或閘道。
 PingResult|{0} of {1} addresses replied|已检测 {1} 个地址，{0} 个有响应|已檢查 {1} 個位址，{0} 個有回應|已檢查 {1} 個位址，{0} 個有回應
+Palette|Color theme|主题配色|主題配色|主題配色
+ClassicBlue|Classic blue|经典蓝|經典藍|經典藍
+Lagoon|Lagoon|湖水青|湖水青|湖水青
+Iris|Iris|鸢尾紫|鳶尾紫|鳶尾紫
+Berry|Berry|莓果红|莓果紅|莓果紅
+Amber|Amber|琥珀橙|琥珀橙|琥珀橙
+Graphite|Graphite|石墨灰|石墨灰|石墨灰

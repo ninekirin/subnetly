@@ -29,7 +29,7 @@ public partial class MainWindow
     }
 
     readonly Dictionary<long, Signal> signals = [];
-    readonly SolidColorBrush online = new(Color.Parse("#13A45D"));
+    readonly SolidColorBrush online = new(Color.Parse("#00E676"));
     readonly DispatcherTimer pulse = new() { Interval = TimeSpan.FromMilliseconds(70) };
     CancellationTokenSource? checkingDevices;
     Button? checkButton;
@@ -59,9 +59,9 @@ public partial class MainWindow
         var panel = new DockPanel { HorizontalAlignment = source == null ? HorizontalAlignment.Stretch : HorizontalAlignment.Center };
         var lamp = new Border
         {
-            Width = source == null ? 7 : 5,
-            Height = source == null ? 7 : 5,
-            CornerRadius = new(4),
+            Width = source == null ? 10 : 7,
+            Height = source == null ? 10 : 7,
+            CornerRadius = new(6),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, source == null ? 8 : 2, 0)
         };
