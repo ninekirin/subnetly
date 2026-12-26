@@ -1,4 +1,4 @@
-# Subnetly 0.7.5
+# Subnetly 0.7.6
 
 A lightweight, modern IP address management tool.
 
@@ -19,7 +19,7 @@ dotnet test
 ## 操作
 
 - 在「添加子网」中填写 CIDR，例如 192.168.1.0/24。输入主机地址时自动归一到网段。从下拉框选择现有分组或选择「新建分组」。点击左侧「调整分组和子网顺序」打开排序窗格。拖动手柄可实时预览，保存后更新手动顺序。右键分组或子网可重命名、上移或下移，手动顺序随文件保存。右键分组选择「删除分组」，确认后会删除组内全部子网及地址记录，包括筛选隐藏的子网，可一次撤销。左栏可按组名、子网、VLAN 筛选，也能按名称或网络地址排序。同一分组中 CIDR 唯一。可选 VLAN ID 为 1–4094。
-- 矩阵数字为 IP 最后一段。悬停查看详情，双击编辑，右键复制、编辑或释放。保存或释放后编辑窗格保持打开。释放会清除这条地址记录的所有字段。网关由子网配置决定，默认计为预留，修改网关请编辑子网。
+- 启动时默认显示表格。切换到矩阵时标题和搜索框保持原位，窄窗口下可横向滚动矩阵。矩阵数字为 IP 最后一段。悬停查看详情，双击编辑，右键复制、编辑或释放。保存或释放后编辑窗格保持打开。释放会清除这条地址记录的所有字段。网关由子网配置决定，默认计为预留，修改网关请编辑子网。
 - 常规网段排除网络和广播地址。/31 两端均可用，/32 只有一个可用地址。利用率为非空闲地址与网关去重后占可用地址的比例。
 - 每页最多 256 个地址。输入页码后回车跳转。输入完整 IP 自动定位，关键词和状态即时筛选当前页。按 Enter 或「查找下页」循环定位其他页中符合条件的已存记录。
 - macOS 使用 ⌘，Windows 和 Linux 使用 Ctrl。配合 N 新建子网、O 打开文件、F 聚焦搜索。Esc 关闭对话框。
@@ -100,10 +100,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.7.5/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.7.6/win-x64
 ```
 
-| 目标目录（artifacts/0.7.5/ 下） | 入口 |
+| 目标目录（artifacts/0.7.6/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |
