@@ -32,7 +32,7 @@ public partial class MainWindow
     static readonly string[] standardColumns = ["IP", "Mac", "Host", "Status", "Port", "Description"];
     Action<long>? refreshTable;
 
-    Control BuildTable(Subnet subnet)
+    Control BuildTable(Subnet subnet, ContentControl columnFilters)
     {
         var fields = vm.Data.Parameters();
         string[] titles = [T("IP"), T("Mac"), T("Host"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)];
@@ -108,7 +108,7 @@ public partial class MainWindow
         void UpdateSelection()
         {
             var count = Selected().Length;
-            batch.IsEnabled = count > 0;
+            batch.IsVisible = batch.IsEnabled = count > 0;
             batch.Content = $"{T("Batch")} ({count})";
         }
         table.SelectionChanged += (_, _) => { UpdateSelection(); if (table.SelectedItems.Count != 1) inspector.Content = null; };
@@ -153,13 +153,10 @@ public partial class MainWindow
             if (item == null || !Match(row)) Filter();
             UpdateSelection();
         };
-        var controls = new WrapPanel();
-        controls.Children.Add(Row(column, query));
-        batch.Margin = new Thickness(8, 0, 0, 0);
-        controls.Children.Add(batch);
+        columnFilters.Content = Flow(column, query);
         var panel = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
-        controls.Margin = new Thickness(0, 0, 0, 8);
-        Attach(panel, controls);
+        batch.Margin = new Thickness(0, 8, 0, 0);
+        Attach(panel, batch, Dock.Bottom);
         panel.Children.Add(table);
         return panel;
     }

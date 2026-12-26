@@ -102,9 +102,13 @@ public class DesktopTests
             IEnumerable<T> Controls<T>() => window.GetLogicalDescendants().OfType<T>();
             void Click(string key) => Controls<Button>().Single(b => Equals(b.Content, Texts.T(key)))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var arrows = Controls<Button>().Where(b => b.Content is PathIcon).ToArray();
+            var arrows = Controls<Button>().Where(b => b.Content is PathIcon && b.Flyout == null).ToArray();
             Assert.Equal(2, arrows.Length);
             Assert.All(arrows, b => Assert.True(!b.IsEnabled && b.Opacity < 0.5));
+            var actionsMenu = Controls<Button>().Single(b => Equals(ToolTip.GetTip(b), Texts.T("SubnetActions")));
+            Assert.Equal(2, Assert.IsType<MenuFlyout>(actionsMenu.Flyout).Items.Count);
+            Click("SubnetDetails");
+            Click("LessDetails");
             var files = Controls<Button>().Single(b => Equals(b.Content, Texts.T("Data")));
             var menu = Assert.IsType<MenuFlyout>(files.Flyout);
             foreach (var key in new[] { "Excel", "Export", "ReadExcel" })
@@ -190,12 +194,14 @@ public class DesktopTests
             Assert.Equal(1, table.FrozenColumnCount);
             var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
             Assert.Equal(256, rows.Length);
+            Click("Column");
             var filter = Controls<TextBox>().Single(b => b.Watermark == Texts.T("Column"));
             filter.Text = "printer";
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Single(table.ItemsSource.Cast<MainWindow.AddressRow>());
             filter.Text = "";
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Click("Column");
             table.ScrollIntoView(rows[130], table.Columns[0]);
             window.UpdateLayout();
             DataGridRow Visible() => table.GetVisualDescendants().OfType<DataGridRow>().First(t => t.TranslatePoint(default, window)?.Y is > 400 and < 520);

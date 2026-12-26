@@ -135,3 +135,7 @@ GlobalFind|Find across subnets|全局查找|全域搜尋|全域搜尋
 NoHits|No matching addresses|未找到匹配地址|找不到相符位址|找不到相符位址
 Routes|System routes or custom private CIDR (/24–/32)|系统路由或自定义私有网段（/24–/32）|系統路由或自訂私人網段（/24–/32）|系統路由或自訂私有網段（/24–/32）
 RouteHint|Blank for local discovery. Custom CIDR uses system routing and Ping.|留空探测本机网络，填写 CIDR 后按系统路由 Ping。|留空探索本機網絡，輸入 CIDR 後按系統路由 Ping。|留空探索本機網路，輸入 CIDR 後依系統路由 Ping。
+SubnetActions|Subnet actions|子网操作|子網操作|子網路操作
+AddressRange|Usable range|可用范围|可用範圍|可用範圍
+SubnetDetails|Show details|展开详情|展開詳情|展開詳細資料
+LessDetails|Hide details|收起详情|收起詳情|收合詳細資料

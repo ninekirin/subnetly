@@ -35,6 +35,10 @@ public partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Closed += (_, _) => vm.Dispose();
         Opened += (_, _) => { if (vm.OpenFailed) Error(this, new IOException()); };
+        SizeChanged += (_, _) =>
+        {
+            if (inspector.Content is DockPanel frame) frame.MaxWidth = EditorLimit();
+        };
         KeyDown += HandleKey;
         Build();
     }

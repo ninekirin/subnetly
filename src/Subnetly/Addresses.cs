@@ -26,13 +26,8 @@ public partial class MainWindow
         var n = s.Net;
         var used = vm.Data.Used(s);
         footer.Text = $"{T("Used")}  {used}/{n.Usable}  ·  {(double)used / n.Usable:P1}      {T("Available")}  {n.Usable - used}";
-        var head = Row(Label(n.ToString(), 21, true), Btn("Edit", () => SubnetForm(s)), Btn("Delete", () => DeleteSubnet(s)));
-        string summary = $"{T("Network")}  {Ip(n.Start)}     {T("Broadcast")}  {Ip(n.End)}     {T("Gateway")}  {s.Gateway.DefaultIfBlank()}";
-        var info = Label($"{Ip(n.First)} — {Ip(n.Last)}     {T("Vlan")}  {s.Vlan.DefaultIfBlank()}     {s.Notes}");
         var input = search = new TextBox { Width = 190, Watermark = T("Search"), Text = vm.Query };
         var filter = new ComboBox { ItemsSource = States.Prepend("All").Select(T).ToArray(), SelectedIndex = vm.Filter is State f ? (int)f + 1 : 0, Width = 125 };
-        var toolbar = Row(input, filter, Btn("Find", () => { if (vm.FindNext()) Go(vm.Page); }), Btn("Grid", () => { vm.Table = false; ShowAddresses(); }, !vm.Table),
-            Btn("Table", () => { vm.Table = true; ShowAddresses(); }, vm.Table));
         var legend = new WrapPanel();
         string[] names = [.. States, "Network", "Broadcast", "Gateway"];
         for (int i = 0; i < names.Length; i++)
@@ -43,7 +38,7 @@ public partial class MainWindow
         }
 
         var area = new ContentControl();
-        var page = new TextBox { Width = 95, Text = (vm.Page + 1).ToString() };
+        var page = new TextBox { Width = 64, Text = (vm.Page + 1).ToString() };
         void Go(long target)
         {
             vm.Page = Math.Clamp(target, 0, vm.Pages - 1);
@@ -56,34 +51,75 @@ public partial class MainWindow
         var totalPages = Label("");
         var pager = Row(prev, Label(T("Page")), page, totalPages, next);
         var hide = new CheckBox { Content = T("HideAvailable"), IsChecked = vm.HideAvailable };
-        var layout = Stack(head, Label(summary), info, toolbar, hide, legend, pager, area);
-        if (!string.IsNullOrWhiteSpace(s.Name)) layout.Children.Insert(0, Label(s.Name, 23, true));
-        layout.Margin = new(18);
-        layout.MinWidth = 570;
-        refreshTable = null;
+
+        var find = Btn("Find", () => { if (vm.FindNext()) Go(vm.Page); });
+        var toolbar = Flow(input, filter, hide, find);
+        var columnFilters = new ContentControl { IsVisible = showColumnFilter };
+        toolbar.SizeChanged += (_, _) =>
+        {
+            var width = toolbar.Bounds.Width;
+            filter.Width = width < 320 ? 108 : 125;
+            input.Width = Math.Clamp(width - filter.Width - 22, 120, 190);
+            page.Width = width < 320 ? 46 : 64;
+            pager.Spacing = width < 320 ? 5 : 9;
+            prev.Padding = next.Padding = new Thickness(width < 320 ? 6 : 12, 4);
+        };
+        var layout = Stack(AddressHeader(s), toolbar);
         if (vm.Table)
         {
-            layout.Children.Remove(area);
-            layout.MinWidth = 0;
+            var toggle = Btn("Column", () =>
+            {
+                showColumnFilter = !showColumnFilter;
+                columnFilters.IsVisible = showColumnFilter;
+                if (columnFilters.Content is WrapPanel fields && fields.Children.Last() is TextBox query)
+                {
+                    if (showColumnFilter) query.Focus();
+                    else query.Text = "";
+                }
+            });
+            toggle.Margin = new(0, 0, 0, 6);
+            toolbar.Children.Add(toggle);
+            layout.Children.Add(columnFilters);
+            columnFilters.Margin = new(0, -6, 0, 10);
+        }
+        layout.Margin = new(18, 14, 18, 0);
+        layout.Spacing = 10;
+        refreshTable = null;
+        pager.HorizontalAlignment = HorizontalAlignment.Center;
+        pager.Margin = new(0, 8, 0, 0);
+        if (vm.Table)
+        {
             var panel = new DockPanel();
-            Attach(panel, layout);
+            var header = new ScrollViewer { Content = layout };
+            panel.SizeChanged += (_, _) => header.MaxHeight = Math.Max(110, panel.Bounds.Height * .48);
+            Attach(panel, header);
+            Attach(panel, pager, Dock.Bottom);
             panel.Children.Add(area);
             center.Content = panel;
         }
-        else center.Content = Scroll(layout);
+        else
+        {
+            layout.Children.Add(legend);
+            layout.Children.Add(area);
+            layout.Children.Add(pager);
+            var scroll = Scroll(layout);
+            scroll.SizeChanged += (_, _) => layout.Width = Math.Max(520, scroll.Bounds.Width - 52);
+            center.Content = scroll;
+        }
 
         void Render()
         {
             var pages = vm.Pages;
             vm.Page = Math.Min(vm.Page, pages - 1);
             pager.IsVisible = pages > 1;
+            find.IsVisible = pages > 1 && (vm.Query.Length > 0 || vm.Filter != null || vm.HideAvailable);
             totalPages.Text = $"/ {pages}";
             page.Text = (vm.Page + 1).ToString();
             prev.IsEnabled = vm.Page > 0;
             next.IsEnabled = vm.Page + 1 < pages;
             if (vm.Table)
             {
-                area.Content = BuildTable(s);
+                area.Content = BuildTable(s, columnFilters);
                 return;
             }
             var grid = new Grid { ColumnDefinitions = new(string.Join(',', Enumerable.Repeat("*", 16))) };
@@ -243,6 +279,7 @@ public partial class MainWindow
     long editingAddress;
     ScrollViewer? editorScroll;
     double inspectorWidth = 300;
+    double EditorLimit() => Math.Max(255, Math.Min(Bounds.Width * .55, Bounds.Width - 560));
 
     void Inspect(Subnet s, Entry e, bool focus)
     {
@@ -271,7 +308,7 @@ public partial class MainWindow
         Attach(layout, title);
         var actions = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 6 };
         Attach(layout, actions, Dock.Bottom);
-        var frame = new DockPanel { Width = Math.Clamp(inspectorWidth, 255, Math.Max(255, Bounds.Width * .55)) };
+        var frame = new DockPanel { Width = inspectorWidth, MaxWidth = EditorLimit() };
         var grip = new Border { Width = 7, Background = Line, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
         ToolTip.SetTip(grip, T("ResizeEditor"));
         double startX = 0, startWidth = 0;
@@ -279,13 +316,13 @@ public partial class MainWindow
         {
             if (!args.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
             startX = args.GetPosition(this).X;
-            startWidth = frame.Width;
+            startWidth = frame.Bounds.Width;
             args.Pointer.Capture(grip);
         };
         grip.PointerMoved += (_, args) =>
         {
             if (args.Pointer.Captured != grip) return;
-            frame.Width = inspectorWidth = Math.Clamp(startWidth + startX - args.GetPosition(this).X, 255, Math.Max(255, Bounds.Width * .55));
+            frame.Width = inspectorWidth = Math.Clamp(startWidth + startX - args.GetPosition(this).X, 255, EditorLimit());
         };
         grip.PointerReleased += (_, args) => { if (args.Pointer.Captured == grip) args.Pointer.Capture(null); };
         Attach(frame, grip, Dock.Left);
