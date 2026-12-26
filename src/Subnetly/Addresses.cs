@@ -280,6 +280,7 @@ public partial class MainWindow
         panel.Children.Add(state);
         var notes = Field(panel, "Description", e.Description);
         notes.AcceptsReturn = true;
+        notes.VerticalContentAlignment = VerticalAlignment.Top;
         notes.TextWrapping = TextWrapping.Wrap;
         notes.Height = 96;
         saveEditor = () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes), Value(port), Extras()));

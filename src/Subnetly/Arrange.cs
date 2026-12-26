@@ -29,19 +29,43 @@ public partial class MainWindow
             var handle = new Border
             {
                 Width = 32,
-                Background = Tint,
-                CornerRadius = new(4),
+                Background = Brushes.Transparent,
                 Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
-                Child = new PathIcon
+                Child = new Border
                 {
-                    Width = 9,
-                    Height = 15,
-                    Data = Geometry.Parse("M0 0h3v3h-3z M6 0h3v3h-3z M0 6h3v3h-3z M6 6h3v3h-3z M0 12h3v3h-3z M6 12h3v3h-3z")
+                    IsHitTestVisible = false,
+                    Background = Tint,
+                    CornerRadius = new(6, 0, 0, 6),
+                    Child = new PathIcon
+                    {
+                        Opacity = .65,
+                        Width = 9,
+                        Height = 15,
+                        Data = Geometry.Parse("M0 0h3v3h-3z M6 0h3v3h-3z M0 6h3v3h-3z M6 6h3v3h-3z M0 12h3v3h-3z M6 12h3v3h-3z")
+                    }
                 }
             };
+            var surface = (Border)handle.Child;
             ToolTip.SetTip(handle, T("Drag"));
             Attach(row, handle, Dock.Left);
-            row.Children.Add(content(item));
+            var body = content(item);
+            if (body is Button button)
+            {
+                button.Background = Tint;
+                button.BorderThickness = new(0);
+                button.CornerRadius = new(0, 6, 6, 0);
+                button.HorizontalContentAlignment = HorizontalAlignment.Left;
+                button.VerticalAlignment = VerticalAlignment.Stretch;
+                button.Padding = new(8, 0);
+            }
+            else if (body is Border border)
+            {
+                border.BorderThickness = new(0);
+                border.CornerRadius = new(0, 6, 6, 0);
+            }
+            handle.PointerEntered += (_, _) => { if (row.ZIndex == 0) surface.Background = Line; };
+            handle.PointerExited += (_, _) => { if (row.ZIndex == 0) surface.Background = Tint; };
+            row.Children.Add(body);
             canvas.Children.Add(row);
             rows.Add(row);
             double grab = 0;
@@ -53,7 +77,7 @@ public partial class MainWindow
                 changed = false;
                 row.ZIndex = 1;
                 row.Opacity = .87;
-                handle.Background = Accent;
+                surface.Background = Accent;
                 e.Pointer.Capture(handle);
             };
             handle.PointerMoved += (_, e) =>
@@ -85,7 +109,7 @@ public partial class MainWindow
             {
                 row.ZIndex = 0;
                 row.Opacity = 1;
-                handle.Background = Tint;
+                surface.Background = Tint;
                 Position();
                 if (changed) finished?.Invoke();
             };
@@ -146,6 +170,7 @@ public partial class MainWindow
             var name = Field(panel, "Name", draft.Name);
             var options = Field(panel, "Options", string.Join(Environment.NewLine, draft.Options));
             options.AcceptsReturn = true;
+            options.VerticalContentAlignment = VerticalAlignment.Top;
             options.Height = 120;
             name.TextChanged += (_, _) =>
             {

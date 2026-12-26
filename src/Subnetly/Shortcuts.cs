@@ -118,7 +118,7 @@ public partial class MainWindow
     {
         var key = redo ? "Redo" : "Undo";
         var button = Btn(key, () => Step(redo));
-        button.Width = button.Height = 32;
+        button.Width = button.Height = 34;
         button.Padding = new Thickness(6);
         button.HorizontalContentAlignment = HorizontalAlignment.Center;
         button.VerticalContentAlignment = VerticalAlignment.Center;

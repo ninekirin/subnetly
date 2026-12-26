@@ -54,12 +54,13 @@ public partial class MainWindow : Window
     {
         var row = Stack(children);
         row.Orientation = Orientation.Horizontal;
+        foreach (var child in children) child.VerticalAlignment = VerticalAlignment.Center;
         return row;
     }
 
     static Button Btn(string key, Action action, bool primary = false)
     {
-        var b = new Button { Content = T(key), CornerRadius = new(6), Padding = new(12, 6) };
+        var b = new Button { Content = T(key), CornerRadius = new(6), MinHeight = 34, VerticalContentAlignment = VerticalAlignment.Center, Padding = new(12, 4) };
         if (primary) { b.Background = Accent; b.Foreground = Brushes.White; }
         b.Click += (_, _) => action();
         return b;

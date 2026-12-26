@@ -1,3 +1,5 @@
+using Avalonia.Layout;
+using Avalonia.Styling;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -15,6 +17,18 @@ public class App : Application
     {
         Name = "Subnetly";
         Styles.Add(new FluentTheme());
+        Styles.Add(new Style(x => x.OfType<TextBox>())
+        {
+            Setters = { new Setter(TextBox.HeightProperty, 34d), new Setter(TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center) }
+        });
+        Styles.Add(new Style(x => x.OfType<ComboBox>())
+        {
+            Setters = { new Setter(ComboBox.HeightProperty, 34d), new Setter(ComboBox.VerticalContentAlignmentProperty, VerticalAlignment.Center) }
+        });
+        Styles.Add(new Style(x => x.OfType<CheckBox>())
+        {
+            Setters = { new Setter(CheckBox.MinHeightProperty, 34d) }
+        });
         Styles.Add(new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Subnetly/")) { Source = new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml") });
     }
 
