@@ -157,7 +157,7 @@ public partial class MainWindow
                 if (key == "Import")
                 {
                     using var reader = File.OpenText(source);
-                    vm.Data.Change(() => vm.Data.Import(vm.Current!, Csv.Read(reader)));
+                    vm.Data.Change(() => vm.Data.Import(vm.Current!, Csv.Read(reader), preserveDetails: true));
                     Build();
                     return;
                 }
@@ -167,7 +167,7 @@ public partial class MainWindow
                 Title = T(key),
                 DefaultExtension = ext,
                 FileTypeChoices = [type],
-                SuggestedFileName = exporting ? $"Subnetly-{subnet!.Net.ToString().Replace('/', '-')}.{ext}" : null
+                SuggestedFileName = key == "Excel" ? Path.GetFileNameWithoutExtension(database) + ".xlsx" : exporting ? $"Subnetly-{subnet!.Net.ToString().Replace('/', '-')}.{ext}" : null
             });
             var path = file?.TryGetLocalPath();
             if (path == null) return;
@@ -183,7 +183,7 @@ public partial class MainWindow
                     await Task.Run(() =>
                     {
                         using var sourceDb = new Store(database);
-                        AddressExport.Save(path, sourceDb.Entries(subnet!), key == "Excel");
+                        AddressExport.Save(path, sourceDb, key == "Excel" ? null : subnet);
                     });
                     break;
             }

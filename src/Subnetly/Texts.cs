@@ -15,6 +15,8 @@ public static class Texts
             .Select(line => line.TrimEnd().Split('|')).ToDictionary(row => row[0]);
     }
 
+    public static bool IsTranslation(string key, string value) => Rows[key].Skip(1).Contains(value, StringComparer.OrdinalIgnoreCase);
+
     public static string T(string key)
     {
         var culture = Language == "" ? CultureInfo.CurrentUICulture.Name : Language;
