@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace Subnetly;
@@ -7,12 +8,16 @@ public record Subnet(long Id, string Folder, string Name, Network Net, string Ga
     public long? Router => Gateway == "" ? null : Network.Parse(Gateway);
 }
 public enum State { Available, Assigned, Reserved, DHCP }
-public record Entry(long Address, State Status = State.Available, string Host = "", string Mac = "", string Description = "")
+public record Entry(long Address, State Status = State.Available, string Host = "", string Mac = "", string Description = "", string Port = "", string Extra = "")
 {
+    public Dictionary<string, string> Values() => Extra == "" ? new() : JsonSerializer.Deserialize<Dictionary<string, string>>(Extra)!;
+    public static string Pack(Dictionary<string, string> values) => values.Count == 0 ? "" : JsonSerializer.Serialize(values);
     public string IP => Network.Ip(Address);
 }
 
-public sealed class Store : IDisposable
+public record Parameter(string Name, string[] Options);
+
+public sealed partial class Store : IDisposable
 {
     private readonly SqliteConnection db;
     public string Path { get; }
@@ -41,6 +46,18 @@ public sealed class Store : IDisposable
                     PRAGMA application_id=1397637716;
                     """);
             if (Scalar("PRAGMA application_id") != 1397637716) throw new InvalidDataException();
+            if (Scalar("PRAGMA user_version") == 0)
+            {
+                using var tx = db.BeginTransaction();
+                Execute("""
+                    ALTER TABLE entries ADD COLUMN port TEXT NOT NULL DEFAULT '';
+                    ALTER TABLE entries ADD COLUMN extra TEXT NOT NULL DEFAULT '';
+                    ALTER TABLE subnets ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+                    CREATE TABLE parameters(name TEXT PRIMARY KEY COLLATE NOCASE, choices TEXT NOT NULL);
+                    PRAGMA user_version=1;
+                    """);
+                tx.Commit();
+            }
             _ = Subnets();
             _ = Scalar("SELECT count(*) FROM entries WHERE 0");
         }
@@ -69,7 +86,7 @@ public sealed class Store : IDisposable
 
     public List<Subnet> Subnets()
     {
-        using var cmd = Command("SELECT * FROM subnets ORDER BY folder,name,cidr");
+        using var cmd = Command("SELECT * FROM subnets ORDER BY position,folder,name,cidr");
         using var r = cmd.ExecuteReader();
         List<Subnet> result = [];
         while (r.Read()) result.Add(new(r.GetInt64(0), r.GetString(1), r.GetString(2), new(r.GetString(3)), r.GetString(4), r.GetString(5), r.GetString(6)));
@@ -84,7 +101,7 @@ public sealed class Store : IDisposable
             throw new FormatException();
         try
         {
-            Execute(s.Id == 0 ? "INSERT INTO subnets VALUES(NULL,@p0,@p1,@p2,@p3,@p4,@p5)" :
+            Execute(s.Id == 0 ? "INSERT INTO subnets VALUES(NULL,@p0,@p1,@p2,@p3,@p4,@p5,(SELECT COALESCE(MAX(position),0)+1 FROM subnets))" :
                 "UPDATE subnets SET folder=@p0,name=@p1,cidr=@p2,gateway=@p3,vlan=@p4,notes=@p5 WHERE id=@p6",
                 s.Folder, s.Name, s.Net.ToString(), s.Gateway, s.Vlan, s.Notes, s.Id);
         }
@@ -100,8 +117,8 @@ public sealed class Store : IDisposable
         if (e == new Entry(e.Address))
             Execute("DELETE FROM entries WHERE subnet=@p0 AND ip=@p1", s.Id, e.Address);
         else
-            Execute("INSERT OR REPLACE INTO entries VALUES(@p0,@p1,@p2,@p3,@p4,@p5)",
-                s.Id, e.Address, (int)e.Status, e.Host, e.Mac, e.Description);
+            Execute("INSERT OR REPLACE INTO entries VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",
+                s.Id, e.Address, (int)e.Status, e.Host, e.Mac, e.Description, e.Port, e.Extra);
     }
 
     public long Used(Subnet s) => Scalar("SELECT count(*) FROM entries WHERE subnet=@p0 AND status<>0 AND ip<>@p1",
@@ -111,7 +128,7 @@ public sealed class Store : IDisposable
     {
         using var cmd = Command("SELECT * FROM entries WHERE subnet=@p0 AND ip BETWEEN @p1 AND @p2 ORDER BY ip", s.Id, first, last);
         using var r = cmd.ExecuteReader();
-        while (r.Read()) yield return new(r.GetInt64(1), (State)r.GetInt32(2), r.GetString(3), r.GetString(4), r.GetString(5));
+        while (r.Read()) yield return new(r.GetInt64(1), (State)r.GetInt32(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetString(6), r.GetString(7));
     }
 
     public void Import(Subnet s, IEnumerable<Entry> rows)
@@ -126,5 +143,41 @@ public sealed class Store : IDisposable
         using var target = new Store(path, true);
         db.BackupDatabase(target.db);
     }
-    public void Dispose() => db.Dispose();
+    public List<Parameter> Parameters()
+    {
+        using var cmd = Command("SELECT name,choices FROM parameters ORDER BY rowid");
+        using var r = cmd.ExecuteReader();
+        List<Parameter> fields = [];
+        while (r.Read()) fields.Add(new(r.GetString(0), JsonSerializer.Deserialize<string[]>(r.GetString(1))!));
+        return fields;
+    }
+
+    public void Define(Parameter field)
+    {
+        if (string.IsNullOrWhiteSpace(field.Name) || field.Name.Length > 120 || field.Options.Any(string.IsNullOrWhiteSpace))
+            throw new FormatException();
+        Execute("INSERT INTO parameters VALUES(@p0,@p1) ON CONFLICT(name) DO UPDATE SET choices=excluded.choices",
+            field.Name, JsonSerializer.Serialize(field.Options.Distinct()));
+    }
+
+    public void RenameGroup(string from, string to)
+    {
+        if (from == to) return;
+        if (to == "" || Subnets().Any(s => s.Folder == to)) throw new FormatException();
+        Execute("UPDATE subnets SET folder=@p0 WHERE folder=@p1", to, from);
+    }
+
+    public void Reorder(IEnumerable<Subnet> ordered)
+    {
+        using var tx = db.BeginTransaction();
+        int pos = 0;
+        foreach (var s in ordered) Execute("UPDATE subnets SET position=@p0 WHERE id=@p1", ++pos, s.Id);
+        tx.Commit();
+    }
+
+    public void Dispose()
+    {
+        ClearHistory();
+        db.Dispose();
+    }
 }
