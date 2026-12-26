@@ -31,6 +31,43 @@ public class DesktopTests
     }
 
     [AvaloniaFact]
+    public async Task CancellingUpgradeKeepsTheCurrentWorkspaceAndOriginalBytes()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var legacy = Path.Combine(dir.FullName, "legacy.subnetly");
+            using (var initial = new Store(legacy, true)) initial.Save(new(0, "A", "Test", new("10.0.0.0/24")));
+            using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={legacy};Pooling=False"))
+            {
+                connection.Open();
+                using var sql = connection.CreateCommand();
+                sql.CommandText = "DROP TABLE view_settings; PRAGMA user_version=1";
+                sql.ExecuteNonQuery();
+            }
+            var original = File.ReadAllBytes(legacy);
+            using var active = new Store(Path.Combine(dir.FullName, "current.subnetly"), true);
+            var workspace = new Workspace(active);
+            var window = new MainWindow(workspace);
+            window.Show();
+            try
+            {
+                var pending = window.OpenDatabase(legacy);
+                var dialog = window.OwnedWindows.Single();
+                Assert.Equal(Texts.T("Upgrade"), dialog.Title);
+                dialog.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, Texts.T("Cancel")))
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await pending;
+                Assert.Same(active, workspace.Data);
+                Assert.Equal(original, File.ReadAllBytes(legacy));
+                Assert.Empty(dir.GetFiles("*.v1.*.subnetly"));
+            }
+            finally { window.Close(); }
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [AvaloniaFact]
     public void DragPinAndHidePersistWhenReopening()
     {
         var dir = Directory.CreateTempSubdirectory();
