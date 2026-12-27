@@ -225,11 +225,11 @@ public class DesktopTests
         try
         {
             using var db = new Store(Path.Combine(dir.FullName, "width.subnetly"), true);
-            db.Save(new(0, "A", "Lab", new("10.111.241.0/24")));
+            db.Save(new(0, "A", "Lab", new("10.100.200.0/24")));
             const string field = "Parking Lot / 充电设备车位编号";
             const string description = "Long description beyond the first visible rows — 车位 200";
             db.Define(new(field, []));
-            db.Save(db.Subnets().Single(), new Entry(Network.Parse("10.111.241.200"), State.Assigned,
+            db.Save(db.Subnets().Single(), new Entry(Network.Parse("10.100.200.200"), State.Assigned,
                 Port: "TenGigabitEthernet1/0/48", Description: description));
             var window = new MainWindow(new Workspace(db)) { Width = 860 };
             window.Show();

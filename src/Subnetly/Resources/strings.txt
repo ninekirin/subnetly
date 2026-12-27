@@ -206,7 +206,7 @@ Online|ICMP reply received|在线，已收到 ICMP 回复|在線，已收到 ICM
 NoReply|No ICMP reply|未收到 ICMP 回复|未收到 ICMP 回應|未收到 ICMP 回應
 Adapter|Network interface|网络接口|網絡介面|網路介面
 Routes|Network range|探测网段|探索網段|探索網段
-RouteHint|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24|192.168.100.0/24, 10.111.241.0/24
+RouteHint|192.168.100.0/24, 10.100.200.0/24|192.168.100.0/24, 10.100.200.0/24|192.168.100.0/24, 10.100.200.0/24|192.168.100.0/24, 10.100.200.0/24
 CustomHint|Separate private IPv4 networks with commas.|多个私有 IPv4 网段请用英文逗号分隔。|多個私人 IPv4 網段請以英文逗號分隔。|多個私有 IPv4 網段請以半形逗號分隔。
 InvalidRoutes|Enter valid private IPv4 CIDRs separated by commas.|网段格式无效。请填写私有 IPv4 CIDR，多个网段用英文逗号分隔。|網段格式無效。請輸入私人 IPv4 CIDR，多個網段以英文逗號分隔。|網段格式無效。請輸入私有 IPv4 CIDR，多個網段以半形逗號分隔。
 PingProgress|ICMP Ping {0}/{1}    Replies {2}|ICMP Ping {0}/{1}    已响应 {2}|ICMP Ping {0}/{1}    已回應 {2}|ICMP Ping {0}/{1}    已回應 {2}

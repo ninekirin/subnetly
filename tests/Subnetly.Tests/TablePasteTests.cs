@@ -17,7 +17,7 @@ public partial class TableEditingTests
     [Fact]
     public void SpreadsheetRowsHandleQuotedTabsNewlinesAndBlankRows()
     {
-        var cells = new[] { "a\tb", "北区\n1号桩", "a \"test\"", "" };
+        var cells = new[] { "a\tb", "A区\n1号桩", "a \"test\"", "" };
         var result = TablePaste.Parse(AddressProperties.Row(cells) + "\r\n\r\nnext\t\r\n");
         Assert.Equal(cells, result[0]);
         Assert.Equal([""], result[1]);

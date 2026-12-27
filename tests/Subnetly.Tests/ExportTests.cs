@@ -45,7 +45,7 @@ public class ExportTests : IDisposable
     {
         using var db = Create(0);
         var first = db.Subnets().Single();
-        string[] labels = ["安远分行营业部", "安远分行营业部（1）", "安远分行营业部 (2)", "Other", ""];
+        string[] labels = ["示例网点", "示例网点（1）", "示例网点 (2)", "Other", ""];
         db.Import(first, labels.Select((label, i) => row with { Address = row.Address + i, Extra = Entry.Pack(new() { ["type"] = label }) }));
         db.Save(new(0, "B", "name", new("192.168.0.0/16")));
         db.Save(db.Subnets().Single(s => s.Folder == "B"), row with { Extra = Entry.Pack(new() { ["type"] = labels[0] }) });

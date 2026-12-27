@@ -270,7 +270,7 @@ public class DiscoveryTests
             using var db = new Store(Path.Combine(dir.FullName, "demo.subnetly"), true);
             db.Save(new(0, "one", "", new("10.0.0.0/24"), "10.0.0.1"));
             db.Save(new(0, "two", "", new("192.168.100.0/24"), "192.168.100.1"));
-            db.Save(new(0, "three", "", new("10.111.241.0/24"), "10.111.241.1"));
+            db.Save(new(0, "three", "", new("10.100.200.0/24"), "10.100.200.1"));
             var calls = new List<string>();
             var window = new MainWindow(new Workspace(db))
             {
@@ -293,13 +293,13 @@ public class DiscoveryTests
                 Assert.False(input.IsVisible);
                 combo.SelectedIndex = 2;
                 Assert.True(input.IsVisible);
-                input.Text = "10.111.241.0/24, invalid";
+                input.Text = "10.100.200.0/24, invalid";
                 Assert.False(browse.IsEnabled);
-                input.Text = "10.111.241.0/24, 192.168.100.0/24, 10.111.241.3/24";
+                input.Text = "10.100.200.0/24, 192.168.100.0/24, 10.100.200.3/24";
                 Assert.True(browse.IsEnabled);
                 Assert.Empty(calls);
                 browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(["10.111.241.1", "192.168.100.1"], calls.Order().ToArray());
+                Assert.Equal(["10.100.200.1", "192.168.100.1"], calls.Order().ToArray());
                 input.Text = "10.0.0.0/24, 192.168.100.0/24";
                 browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Single(controls.OfType<TextBlock>(), t => t.Text == "00:01:AB:02:03:04");
