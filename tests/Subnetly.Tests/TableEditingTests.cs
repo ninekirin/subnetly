@@ -89,6 +89,45 @@ public partial class TableEditingTests
     }
 
     [AvaloniaFact]
+    public async Task DragWithoutButtonFlagsHighlightsAndCopiesThroughRelease()
+    {
+        using var sheet = new Sheet();
+        var start = sheet.At(2, 0);
+        var middle = sheet.At(3, 1);
+        var end = sheet.At(4, 2);
+        sheet.Window.MouseDown(start, MouseButton.Left);
+        sheet.Window.MouseMove(middle);
+        Sheet.Flush();
+        var table = sheet.Table;
+        var cell = table.Columns[1].GetCellContent(table.ItemsSource.Cast<object>().ElementAt(3))!
+            .FindAncestorOfType<DataGridCell>()!;
+        Assert.NotEqual(Avalonia.Media.Brushes.Transparent, cell.Background);
+        sheet.Window.MouseUp(end, MouseButton.Left);
+        sheet.Window.MouseMove(sheet.At(5, 3));
+        sheet.Press(PhysicalKey.C, Modifier);
+        var expected = string.Join(Environment.NewLine, "10.0.0.2\t\tEV-02", "10.0.0.3\t\t", "10.0.0.4\t\t");
+        Assert.Equal(expected, await sheet.Window.Clipboard!.TryGetTextAsync());
+        sheet.Click(2, 2);
+        Assert.Equal(Avalonia.Media.Brushes.Transparent, cell.Background);
+    }
+
+    [AvaloniaFact]
+    public async Task DragBackToAnchorShrinksRangeAndClearsOldHighlights()
+    {
+        using var sheet = new Sheet();
+        var start = sheet.At(2, 2);
+        sheet.Window.MouseDown(start, MouseButton.Left);
+        sheet.Window.MouseMove(sheet.At(5, 4));
+        sheet.Window.MouseMove(sheet.At(3, 4));
+        sheet.Window.MouseMove(start);
+        sheet.Window.MouseUp(start, MouseButton.Left);
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal("EV-02", await sheet.Window.Clipboard!.TryGetTextAsync());
+        var rows = sheet.Table.ItemsSource.Cast<MainWindow.AddressRow>().Take(6);
+        Assert.Single(rows.SelectMany(r => r.Highlights), brush => brush != Avalonia.Media.Brushes.Transparent);
+    }
+
+    [AvaloniaFact]
     public async Task ShiftClickUsesDisplayedColumnsAndFilteredRows()
     {
         using var sheet = new Sheet();

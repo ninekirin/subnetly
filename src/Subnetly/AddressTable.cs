@@ -18,6 +18,8 @@ public partial class MainWindow
         public IBrush?[] Highlights { get; private set; } = [];
         internal void Highlight(int[] indices)
         {
+            // A new array makes Avalonia re-evaluate the indexed cell bindings.
+            Highlights = new IBrush?[Cells.Length];
             Array.Fill(Highlights, Brushes.Transparent);
             foreach (int index in indices) Highlights[index] = Selection;
             OnPropertyChanged(nameof(Highlights));

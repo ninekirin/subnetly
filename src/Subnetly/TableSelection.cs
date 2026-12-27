@@ -15,7 +15,7 @@ public partial class MainWindow
         readonly string[] titles;
         readonly record struct Cell(AddressRow Row, AddressColumn Column);
         Cell? anchor, end;
-        bool dragging;
+        IPointer? dragPointer;
         Point start;
         AddressRow[] marked = [];
         AddressColumn[] columns = [];
@@ -28,12 +28,18 @@ public partial class MainWindow
             this.table = table;
             this.titles = titles;
             table.AddHandler(PointerPressedEvent, Press, RoutingStrategies.Tunnel);
-            table.AddHandler(PointerMovedEvent, Move, RoutingStrategies.Tunnel, true);
+            table.AddHandler(PointerMovedEvent, (_, e) => Move(e), RoutingStrategies.Tunnel, true);
             table.AddHandler(PointerReleasedEvent, (_, e) =>
             {
-                dragging = false;
-                if (e.Pointer.Captured == table && marked.Length > 0) e.Pointer.Capture(null);
+                if (e.Pointer != dragPointer) return;
+                Move(e);
+                dragPointer = null;
+                if (e.Pointer.Captured == table) e.Pointer.Capture(null);
             }, RoutingStrategies.Tunnel, true);
+            table.PointerCaptureLost += (_, e) =>
+            {
+                if (e.Pointer == dragPointer && e.Pointer.Captured != table) dragPointer = null;
+            };
         }
 
         public void Reset()
@@ -42,7 +48,7 @@ public partial class MainWindow
             marked = [];
             columns = [];
             anchor = end = null;
-            dragging = false;
+            dragPointer = null;
         }
 
         void Press(object? sender, PointerPressedEventArgs e)
@@ -71,14 +77,15 @@ public partial class MainWindow
             if (e.KeyModifiers.HasFlag(Mod)) return;
             anchor = target;
             start = e.GetPosition(table);
-            dragging = true;
+            dragPointer = e.Pointer;
         }
 
-        void Move(object? sender, PointerEventArgs e)
+        void Move(PointerEventArgs e)
         {
-            if (!dragging || anchor == null || !e.GetCurrentPoint(table).Properties.IsLeftButtonPressed) return;
+            // macOS may omit the left-button flag on drag events. Track the initiating pointer instead.
+            if (e.Pointer != dragPointer || anchor == null) return;
             var point = e.GetPosition(table);
-            if (Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) < 4) return;
+            if (end == null && Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) < 4) return;
             if (table.InputHitTest(point) is not Visual source ||
                 source.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
                 HitColumn(table, source) is not AddressColumn column) return;
@@ -98,11 +105,13 @@ public partial class MainWindow
             if (y < 0 || v < 0) { Reset(); return; }
             end = target;
             var next = rows[Math.Min(y, v)..(Math.Max(y, v) + 1)];
-            columns = Columns[Math.Min(x, u)..(Math.Max(x, u) + 1)];
+            var nextColumns = Columns[Math.Min(x, u)..(Math.Max(x, u) + 1)];
             foreach (var previous in marked.Except(next)) previous.Highlight([]);
+            var indexes = nextColumns.Select(c => c.Index).ToArray();
+            var changed = columns.SequenceEqual(nextColumns) ? next.Except(marked) : next;
+            foreach (var row in changed) row.Highlight(indexes);
             marked = next;
-            var indexes = columns.Select(c => c.Index).ToArray();
-            foreach (var row in marked) row.Highlight(indexes);
+            columns = nextColumns;
         }
 
         public void Navigate(KeyEventArgs e)
