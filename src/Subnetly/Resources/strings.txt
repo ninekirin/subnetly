@@ -291,6 +291,7 @@ ExtraColumns|Too many columns|超出目标列数|超出目標欄數|超出目標
 PropertyIP|IP|IP|IP|IP
 PropertyLine|{0}: {1}|{0}：{1}|{0}：{1}|{0}：{1}
 AutoSave|Auto Save|自动保存|自動儲存|自動儲存
+AutoSaveStatus|[Auto Save] {0}|[自动保存] {0}|[自動儲存] {0}|[自動儲存] {0}
 Untitled|Untitled|未命名|未命名|未命名
 SaveChanges|Save changes to “{0}”?|要保存对“{0}”的更改吗？|要儲存對「{0}」的變更嗎？|要儲存對「{0}」的變更嗎？
 Discard|Don’t Save|不保存|不儲存|不儲存

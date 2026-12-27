@@ -68,7 +68,8 @@ public partial class MainWindow
             filter.Width = width < 320 ? 108 : 125;
             input.Width = Math.Clamp(width - filter.Width - 22, 120, 190);
         };
-        var bar = new AddressStatusBar(footer, pager);
+        var info = new WrapPanel { ItemSpacing = 20, LineSpacing = 4, Children = { footer, CreateAutoSaveStatus() } };
+        var bar = new AddressStatusBar(info, pager);
         statusBar.Content = bar;
         bar.SizeChanged += (_, _) =>
         {

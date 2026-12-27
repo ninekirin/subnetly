@@ -24,9 +24,27 @@ public partial class MainWindow
         Title = vm.IsOpen ? DocumentName + (Unsaved ? " *" : "") : "Subnetly";
     }
 
+    TextBlock CreateAutoSaveStatus()
+    {
+        autoSaveStatus = Label("");
+        autoSaveStatus.Opacity = .8;
+        RefreshAutoSaveStatus();
+        return autoSaveStatus;
+    }
+
+    void RefreshAutoSaveStatus()
+    {
+        var visible = vm.IsOpen && !vm.IsUntitled && vm.Options.AutoSave;
+        autoSaveStatus.IsVisible = visible;
+        autoSaveStatus.Text = visible ? string.Format(T("AutoSaveStatus"), DocumentName) : "";
+        ToolTip.SetTip(autoSaveStatus, visible ? vm.Data.Path : null);
+        statusBar.IsVisible = vm.Current != null || visible;
+    }
+
     void RefreshFileCommands()
     {
         UpdateTitle();
+        RefreshAutoSaveStatus();
         if (fileMenu != null) ToolTip.SetTip(fileMenu, vm.IsOpen && !vm.IsUntitled ? vm.Data.Path : null);
         if (autoSaveItem != null) autoSaveItem.IsChecked = vm.Options.AutoSave;
         if (editorSave != null) editorSave.Content = T(vm.Options.AutoSave ? "Save" : "Apply");

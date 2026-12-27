@@ -1,4 +1,4 @@
-# Subnetly 0.20.2
+# Subnetly 0.21.0
 
 [下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
@@ -105,7 +105,7 @@ macOS 上如有直连设备缺少 MAC，点击「复制 ARP 命令」，在终�
 
 文件格式版本与应用版本分开管理。当前格式为 2，首次打开格式 0 或 1 的文件时会提示升级。取消会保留原文件，确认后先在同目录创建带原格式版本和时间戳的 .subnetly 备份，再升级。旧版程序可能无法打开升级后的文件，或无法保留新的更改。继续使用旧版时请打开升级前的备份。超出支持范围的格式会被拒绝。
 
-「文件 → 自动保存」默认开启，确认的编辑会立即写入文件。关闭后，新建文件和从 Excel 导入的文件先保存在内存中。右侧窗格的「应用」会将地址修改写入当前工作区。标题旁的 `*` 表示尚有未保存的更改。按 ⌘S 或 Ctrl+S 保存整个文件，首次保存时选择路径。重新开启自动保存会先保存当前更改。
+「文件 → 自动保存」默认开启，确认的编辑会立即写入文件。开启时，底部状态栏显示 `[自动保存] Example.subnetly`，悬停可查看完整路径。关闭后，新建文件和从 Excel 导入的文件先保存在内存中。右侧窗格的「应用」会将地址修改写入当前工作区。标题旁的 `*` 表示尚有未保存的更改。按 ⌘S 或 Ctrl+S 保存整个文件，首次保存时选择路径。重新开启自动保存会先保存当前更改。
 
 关闭、退出或切换文件时，可选择「保存」「不保存」或「取消」。取消选取保存路径会保留当前文件和更改。导出 Excel 或 CSV 时使用当前工作区的数据。
 
@@ -147,10 +147,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.20.2/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.21.0/win-x64
 ```
 
-| 目标目录（artifacts/0.20.2/ 下） | 入口 |
+| 目标目录（artifacts/0.21.0/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |
