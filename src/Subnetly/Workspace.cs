@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Subnetly;
 
-public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false, bool AutoCheck = true, DateTimeOffset CheckedAt = default, bool UseSystemProxy = true, string Palette = "ClassicBlue", string[]? RecentFiles = null)
+public record Preferences(string Language = "", int Theme = 0, string FileName = "", bool Closed = false, bool AutoCheck = true, DateTimeOffset CheckedAt = default, bool UseSystemProxy = true, string Palette = "ClassicBlue", string[]? RecentFiles = null, bool AutoSave = true)
 {
     internal static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
@@ -32,6 +32,28 @@ public partial class Workspace : ObservableObject, IDisposable
     Store? active;
     public Store Data => active ?? throw new InvalidOperationException();
     public bool IsOpen => active != null;
+    public bool IsDirty => active?.IsDirty == true;
+    public bool IsUntitled => active?.Path.Length == 0;
+    void DocumentChanged() => OnPropertyChanged(nameof(IsDirty));
+
+    internal void SetAutoSave(bool enabled)
+    {
+        active?.SetManual(!enabled);
+        Options = Options with { AutoSave = enabled };
+        if (persistSettings) Options.Save();
+    }
+
+    internal void SaveDocument(string? destination = null)
+    {
+        if (destination == null) Data.SaveDocument();
+        else
+        {
+            Data.SaveDocumentAs(destination);
+            Options = Options.Remember(Path.GetFullPath(Data.Path));
+            if (persistSettings) Options.Save();
+        }
+    }
+
     public void CloseFile()
     {
         Options = Options with { Closed = true, FileName = "" };
@@ -88,17 +110,20 @@ public partial class Workspace : ObservableObject, IDisposable
         if (Options.Closed) return null;
         if (Options.FileName.Length > 0) return Options.FileName;
         var path = Path.Combine(Preferences.Home, "Subnetly.subnetly");
-        if (!File.Exists(path)) Open(new Store(path, true));
+        if (!File.Exists(path)) Open(Options.AutoSave ? new Store(path, true) : Store.Untitled());
         return IsOpen ? null : path;
     }
 
     public void Open(Store db)
     {
+        try { db.SetManual(!Options.AutoSave); }
+        catch { db.Dispose(); throw; }
         var first = db.Subnets().FirstOrDefault();
         active?.Dispose();
         active = db;
+        db.Changed += DocumentChanged;
         HideAvailable = db.View.HideAvailable;
-        Options = Options.Remember(Path.GetFullPath(db.Path));
+        Options = IsUntitled ? Options with { Closed = true, FileName = "" } : Options.Remember(Path.GetFullPath(db.Path));
         Select(first);
         if (persistSettings) Options.Save();
     }

@@ -4,7 +4,13 @@ namespace Subnetly;
 
 public sealed partial class Store
 {
-    readonly List<SqliteConnection> undo = [], redo = [];
+    sealed record Checkpoint(SqliteConnection Database, long Id) : IDisposable
+    {
+        public void Dispose() => Database.Dispose();
+    }
+
+    readonly List<Checkpoint> undo = [], redo = [];
+    long nextId, currentId, savedId;
     long revision;
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
@@ -17,7 +23,7 @@ public sealed partial class Store
 
     private SqliteConnection Snapshot()
     {
-        var copy = new SqliteConnection("Data Source=:memory:;Pooling=False");
+        var copy = Connection("");
         try { copy.Open(); db.BackupDatabase(copy); return copy; }
         catch { copy.Dispose(); throw; }
     }
@@ -32,12 +38,14 @@ public sealed partial class Store
     public void Change(Action action)
     {
         CheckRevision();
-        var before = Snapshot();
+        var before = new Checkpoint(Snapshot(), currentId);
         try { action(); }
         catch { before.Dispose(); throw; }
         foreach (var copy in redo) copy.Dispose();
         redo.Clear();
         undo.Add(before);
+        currentId = ++nextId;
+        Changed?.Invoke();
         int limit = (int)Math.Clamp(32 * 1024 * 1024 / Math.Max(1, Scalar("PRAGMA page_size") * Scalar("PRAGMA page_count")), 1, 20);
         while (undo.Count > limit) { undo[0].Dispose(); undo.RemoveAt(0); }
     }
@@ -47,9 +55,10 @@ public sealed partial class Store
         CheckRevision();
         var source = forward ? redo : undo;
         if (source.Count == 0) return;
-        var current = Snapshot();
-        try { source[^1].BackupDatabase(db); }
+        var current = new Checkpoint(Snapshot(), currentId);
+        try { source[^1].Database.BackupDatabase(db); }
         catch { current.Dispose(); throw; }
+        currentId = source[^1].Id;
         source[^1].Dispose();
         source.RemoveAt(source.Count - 1);
         (forward ? undo : redo).Add(current);

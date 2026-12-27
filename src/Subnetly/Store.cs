@@ -31,12 +31,18 @@ public sealed class FileVersionException(long version) : IOException
 
 public sealed partial class Store : IDisposable
 {
-    private readonly SqliteConnection db;
-    public string Path { get; }
+    private SqliteConnection db;
+    public string Path { get; private set; }
 
     internal TablePreferences View { get; } = new();
 
-    internal void SaveView() => Execute("INSERT OR REPLACE INTO view_settings VALUES(1,@p0)", JsonSerializer.Serialize(View));
+    internal void SaveView()
+    {
+        var json = JsonSerializer.Serialize(View);
+        Execute("INSERT OR REPLACE INTO view_settings VALUES(1,@p0)", json);
+        viewChanged = Manual && json != savedView;
+        Changed?.Invoke();
+    }
 
     public const int FormatVersion = 2;
     public long FileFormat => Scalar("PRAGMA user_version");
@@ -45,18 +51,23 @@ public sealed partial class Store : IDisposable
 
     internal static Store Upgrade(string path) => new(path, false, true, true);
 
-    private Store(string path, bool create, bool upgrade, bool backup)
+    internal static Store Untitled() => new("", true, false, false, memory: true);
+
+    static SqliteConnection Connection(string path) => new(new SqliteConnectionStringBuilder
     {
+        DataSource = path.Length == 0 ? ":memory:" : path,
+        Pooling = false,
+        ForeignKeys = true,
+        Mode = path.Length == 0 ? SqliteOpenMode.Memory : SqliteOpenMode.ReadWrite,
+        DefaultTimeout = 2
+    }.ToString());
+
+    private Store(string path, bool create, bool upgrade, bool backup, bool memory = false)
+    {
+        if (!memory) ArgumentException.ThrowIfNullOrEmpty(path);
         Path = path;
-        if (create) File.Open(path, FileMode.CreateNew).Dispose();
-        db = new(new SqliteConnectionStringBuilder
-        {
-            DataSource = path,
-            Pooling = false,
-            ForeignKeys = true,
-            Mode = SqliteOpenMode.ReadWrite,
-            DefaultTimeout = 2
-        }.ToString());
+        if (create && !memory) File.Open(path, FileMode.CreateNew).Dispose();
+        db = Connection(path);
         try
         {
             db.Open();
@@ -199,8 +210,14 @@ public sealed partial class Store : IDisposable
 
     internal Store SaveAs(string destination)
     {
+        WriteCopy(destination);
+        return new Store(destination);
+    }
+
+    void WriteCopy(string destination)
+    {
         var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-        if (System.IO.Path.GetFullPath(Path).Equals(System.IO.Path.GetFullPath(destination), comparison)
+        if (Path.Length != 0 && System.IO.Path.GetFullPath(Path).Equals(System.IO.Path.GetFullPath(destination), comparison)
             || new[] { "-wal", "-shm", "-journal" }.Any(suffix => File.Exists(destination + suffix)))
             throw new IOException();
         var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -209,7 +226,6 @@ public sealed partial class Store : IDisposable
             Backup(temp);
             using (var check = new Store(temp)) _ = check.Subnets();
             File.Move(temp, destination, true);
-            return new Store(destination);
         }
         finally { File.Delete(temp); }
     }
@@ -292,6 +308,7 @@ public sealed partial class Store : IDisposable
     public void Dispose()
     {
         ClearHistory();
+        disk?.Dispose();
         db.Dispose();
     }
 }
