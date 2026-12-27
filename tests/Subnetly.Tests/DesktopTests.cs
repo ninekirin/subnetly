@@ -20,6 +20,38 @@ public class DesktopTests
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 
     [AvaloniaFact]
+    public void TextSelectionStaysVisibleAcrossThemeChanges()
+    {
+        var input = new TextBox { Text = "device-01" };
+        var label = new SelectableTextBlock { Text = "192.0.2.1" };
+        var window = new Window { Content = new StackPanel { Children = { input, label } } };
+        window.Show();
+        try
+        {
+            input.Focus();
+            input.SelectAll();
+            static Color ColorOf(IBrush? brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark, ThemeVariant.Light })
+            {
+                window.RequestedThemeVariant = theme;
+                window.UpdateLayout();
+                var presenter = Assert.Single(input.GetVisualDescendants().OfType<TextPresenter>());
+                var dark = theme == ThemeVariant.Dark;
+                var text = Color.Parse(dark ? "#DEDEDE" : "#383838");
+                Assert.Equal(input.Text, input.SelectedText);
+                Assert.Equal(text, ColorOf(presenter.SelectionForegroundBrush));
+                Assert.Equal(text, ColorOf(label.SelectionForegroundBrush));
+                Assert.Equal(Color.Parse(dark ? "#000000" : "#C8C8C8"), ColorOf(presenter.SelectionBrush));
+                Assert.Equal(Color.Parse(dark ? "#505050" : "#C8C8C8"), ColorOf(label.SelectionBrush));
+                if (dark)
+                    Assert.Contains(input.GetVisualDescendants().OfType<Border>(),
+                        b => b.Background is ISolidColorBrush brush && brush.Color == Color.Parse("#383838"));
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void PrimaryButtonsDarkenOnHoverAndAgainOnPress()
     {
         foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })

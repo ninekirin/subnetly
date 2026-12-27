@@ -5,6 +5,8 @@ using Avalonia.Styling;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 
 namespace Subnetly;
@@ -27,11 +29,38 @@ public class App : Application
     {
         Name = "Subnetly";
         Styles.Add(new FluentTheme());
+        Resources.ThemeDictionaries[ThemeVariant.Light] = new ResourceDictionary
+        {
+            ["TextSelectionBackground"] = Brush.Parse("#C8C8C8"),
+            ["TextSelectionForeground"] = Brush.Parse("#383838"),
+            ["LabelSelectionBackground"] = Brush.Parse("#C8C8C8")
+        };
+        Resources.ThemeDictionaries[ThemeVariant.Dark] = new ResourceDictionary
+        {
+            ["TextControlBackgroundFocused"] = Brush.Parse("#383838"),
+            ["TextSelectionBackground"] = Brushes.Black,
+            ["TextSelectionForeground"] = Brush.Parse("#DEDEDE"),
+            ["LabelSelectionBackground"] = Brush.Parse("#505050")
+        };
         Styles.Add(new Style(x => x.OfType<TextBox>())
         {
-            Setters = { new Setter(TextBox.MinHeightProperty, 34d),
+            Setters =
+            {
+                new Setter(TextBox.SelectionBrushProperty, new DynamicResourceExtension("TextSelectionBackground")),
+                new Setter(TextBox.SelectionForegroundBrushProperty, new DynamicResourceExtension("TextSelectionForeground")),
+                new Setter(TextBox.MinHeightProperty, 34d),
                 new Setter(TextBox.MaxHeightProperty, 180d),
-                new Setter(TextBox.TextWrappingProperty, Avalonia.Media.TextWrapping.Wrap), new Setter(TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center) }
+                new Setter(TextBox.TextWrappingProperty, TextWrapping.Wrap),
+                new Setter(TextBox.VerticalContentAlignmentProperty, VerticalAlignment.Center)
+            }
+        });
+        Styles.Add(new Style(x => x.OfType<SelectableTextBlock>())
+        {
+            Setters =
+            {
+                new Setter(SelectableTextBlock.SelectionBrushProperty, new DynamicResourceExtension("LabelSelectionBackground")),
+                new Setter(SelectableTextBlock.SelectionForegroundBrushProperty, new DynamicResourceExtension("TextSelectionForeground"))
+            }
         });
         Styles.Add(new Style(x => x.OfType<ComboBox>())
         {
