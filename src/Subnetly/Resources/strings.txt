@@ -271,8 +271,8 @@ BadStatus|Invalid status|状态无效|狀態無效|狀態無效
 BadChoice|Invalid choice for {0}|{0} 选项无效|{0} 選項無效|{0} 選項無效
 CopyCells|Copy cells|复制单元格|複製儲存格|複製儲存格
 CopyHeaders|Copy with headers|带表头复制|連欄名複製|連同欄名複製
-PasteTable|Paste table…|粘贴表格…|貼上表格…|貼上表格…
-PasteTitle|Paste table|粘贴表格|貼上表格|貼上表格
+PasteTable|Paste from spreadsheet…|从表格粘贴…|從表格貼上…|從表格貼上…
+PasteTitle|Paste from spreadsheet|从表格粘贴|從表格貼上|從表格貼上
 PasteHint|Paste cells from Excel|粘贴 Excel 单元格|貼上 Excel 儲存格|貼上 Excel 儲存格
 FirstHeader|First row contains headers|首行为表头|首列為欄名|首列為欄名
 SkipOccupied|Skip occupied addresses|跳过已占用地址|略過已佔用位址|略過已占用位址
@@ -288,3 +288,5 @@ DuplicateColumn|Duplicate column|表头重复|欄名重複|欄名重複
 ChooseCell|Select a cell or include IP addresses|请选择起始单元格或添加 IP 列|請選取起始儲存格或加入 IP 欄|請選取起始儲存格或加入 IP 欄
 ExtraRows|Too many rows for this selection|超出选区或当前页|超出選取範圍或目前頁面|超出選取範圍或目前頁面
 ExtraColumns|Too many columns|超出目标列数|超出目標欄數|超出目標欄數
+PropertyIP|IP|IP|IP|IP
+PropertyLine|{0}: {1}|{0}：{1}|{0}：{1}|{0}：{1}

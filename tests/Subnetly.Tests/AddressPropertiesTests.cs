@@ -10,15 +10,21 @@ namespace Subnetly.Tests;
 
 public class AddressPropertiesTests
 {
+    static string Lines(params (string Key, string Value)[] fields) =>
+        string.Join(Environment.NewLine + Environment.NewLine,
+            fields.Select(f => string.Format(T("PropertyLine"), f.Key, f.Value)));
+
     [Fact]
-    public void SpreadsheetTextKeepsFieldOrderAndEscapesEmbeddedSeparators()
+    public void PropertyTextKeepsFieldOrderAndSkipsBlankValues()
     {
         var entry = new Entry(Network.Parse("10.0.0.7"), State.Assigned, "=1+2", "00:11:22:33:44:55",
             "line 1\n\"two\"\t3", "GE7", Entry.Pack(new() { ["Bay"] = "B07", ["Zone"] = "West" }));
         var text = AddressProperties.ClipboardText(entry, T("Assigned"),
             [new("Zone", []), new("Note", []), new("Bay", [])]);
-        Assert.StartsWith($"{T("IP")}\t{T("Mac")}\t{T("Host")}\t{T("Status")}\t{T("Port")}\t{T("Description")}\tZone\tNote\tBay", text);
-        Assert.EndsWith($"{Environment.NewLine}10.0.0.7\t00:11:22:33:44:55\t'=1+2\t{T("Assigned")}\tGE7\t\"line 1\n\"\"two\"\"\t3\"\tWest\t\tB07", text);
+        Assert.Equal(Lines(("IP", "10.0.0.7"), (T("Mac"), entry.Mac), (T("Host"), entry.Host),
+            (T("Status"), T("Assigned")), (T("Port"), entry.Port), (T("Description"), entry.Description),
+            ("Zone", "West"), ("Bay", "B07")), text);
+        Assert.True(text.StartsWith("IP：10.0.0.7") || text.StartsWith("IP: 10.0.0.7"));
     }
 
     [AvaloniaFact]
@@ -54,7 +60,8 @@ public class AddressPropertiesTests
                     .Single(r => r.DataContext is MainWindow.AddressRow a && a.Item.IP == entry.IP);
                 Invoke(row, "CopyProperties");
                 var saved = await clipboard.TryGetTextAsync();
-                Assert.EndsWith($"10.0.0.3\t\tEV-03\t{T("Reserved")}\tGE3\t\tB03\tEast", saved);
+                Assert.Equal(Lines(("IP", "10.0.0.3"), (T("Host"), "EV-03"), (T("Status"), T("Reserved")),
+                    (T("Port"), "GE3"), ("Bay", "B03"), ("Zone", "East")), saved);
                 Click("Grid");
                 window.UpdateLayout();
                 var grid = Find<Grid>().Single(g => g.ColumnDefinitions.Count == 16);
@@ -69,7 +76,8 @@ public class AddressPropertiesTests
                 Find<TextBox>().Single(b => b.Text == "B03").Text = "B003";
                 Find<ComboBox>().Single(b => Equals(b.SelectedItem, "East")).SelectedIndex = 2;
                 Click("CopyProperties");
-                Assert.EndsWith($"10.0.0.3\t\tEV-003\t{T("Reserved")}\tGE3\t\tB003\tWest", await clipboard.TryGetTextAsync());
+                Assert.Equal(Lines(("IP", "10.0.0.3"), (T("Host"), "EV-003"), (T("Status"), T("Reserved")),
+                    (T("Port"), "GE3"), ("Bay", "B003"), ("Zone", "West")), await clipboard.TryGetTextAsync());
                 Click("Copy");
                 Assert.Equal(entry.IP, await clipboard.TryGetTextAsync());
                 Assert.Equal(entry, Assert.Single(db.Entries(subnet)));

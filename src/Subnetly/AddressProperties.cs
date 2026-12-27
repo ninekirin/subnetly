@@ -29,6 +29,11 @@ internal static partial class AddressProperties
 
     internal static string ClipboardText(Entry entry, string status, IReadOnlyList<Parameter> fields)
     {
-        return Row(Titles(fields)) + Environment.NewLine + Row(Cells(entry, status, fields));
+        var keys = Titles(fields);
+        keys[0] = T("PropertyIP");
+        var values = Cells(entry, status, fields);
+        return string.Join(Environment.NewLine + Environment.NewLine, keys.Zip(values)
+            .Where(pair => !string.IsNullOrWhiteSpace(pair.Second))
+            .Select(pair => string.Format(T("PropertyLine"), pair.First, pair.Second)));
     }
 }
