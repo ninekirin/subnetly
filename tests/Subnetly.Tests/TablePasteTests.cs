@@ -1,10 +1,13 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using static Subnetly.Texts;
 
 namespace Subnetly.Tests;
@@ -108,6 +111,36 @@ public partial class TableEditingTests
         sheet.Press(PhysicalKey.V, Modifier);
         Assert.Empty(sheet.Window.OwnedWindows);
         Assert.Equal("桩-01", search.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task ToolbarPastePreviewsClipboardInDraggedRangeOnlyInTableMode()
+    {
+        using var sheet = new Sheet();
+        var window = sheet.Window;
+        IEnumerable<Button> PasteButtons() => window.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.IsEffectivelyVisible && Equals(b.Content, T("PasteTitle")));
+        var start = sheet.At(2, 2);
+        var end = sheet.At(3, 2);
+        window.MouseDown(start, MouseButton.Left);
+        window.MouseMove(end);
+        window.MouseUp(end, MouseButton.Left);
+        Sheet.Flush();
+        await window.Clipboard!.SetTextAsync("EV-102\r\nEV-103");
+        var button = Assert.Single(PasteButtons());
+        var point = button.TranslatePoint(new(10, 10), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Sheet.Flush();
+        var dialog = Assert.Single(window.OwnedWindows);
+        var preview = Assert.Single(dialog.GetLogicalDescendants().OfType<DataGrid>());
+        Assert.Equal(2, preview.ItemsSource.Cast<object>().Count());
+        Assert.Equal(T("Host"), preview.Columns[1].Header);
+        dialog.Close();
+        Sheet.Flush();
+        Assert.False(sheet.Db.CanUndo);
+        sheet.Press(PhysicalKey.Digit1, Modifier);
+        Assert.Empty(PasteButtons());
     }
 
     [AvaloniaFact]

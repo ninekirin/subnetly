@@ -56,6 +56,13 @@ public partial class MainWindow
         var commands = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         check.Margin = new Thickness(0, 0, 9, 0);
         commands.Children.Add(check);
+        if (vm.Table)
+        {
+            var paste = Btn("PasteTitle", () => _ = PasteTable(true));
+            paste.Margin = new(0, 0, 9, 0);
+            ToolTip.SetTip(paste, Hint("PasteTable"));
+            commands.Children.Add(paste);
+        }
         commands.Children.Add(Row(modes, more));
         Attach(heading, commands, Dock.Right);
         heading.SizeChanged += (_, _) =>
