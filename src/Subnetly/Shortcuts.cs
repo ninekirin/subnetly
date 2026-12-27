@@ -62,7 +62,7 @@ public partial class MainWindow
     {
         table.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Source is ComboBox { IsDropDownOpen: false } && e.Key == Key.Enter)
+            if (e.Source is TextBox or ComboBox { IsDropDownOpen: false } && e.Key == Key.Enter)
             {
                 e.Handled = true;
                 table.CommitEdit();

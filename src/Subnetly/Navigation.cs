@@ -39,7 +39,40 @@ public partial class MainWindow
 
     void Step(bool redo)
     {
-        try { vm.Data.Step(redo); RefreshSelection(); }
+        try
+        {
+            if (!vm.Table || vm.Current is not { } subnet || refreshTable == null)
+            {
+                vm.Data.Step(redo);
+                RefreshSelection();
+                return;
+            }
+
+            var db = vm.Data;
+            var subnets = db.Subnets();
+            var fields = db.Parameters();
+            var prior = inspector.Content == null ? null : db.Entries(subnet, editingAddress, editingAddress).FirstOrDefault();
+            db.Step(redo);
+            var restored = db.Parameters();
+            if (!subnets.SequenceEqual(db.Subnets()) || fields.Count != restored.Count ||
+                fields.Zip(restored).Any(pair => pair.First.Name != pair.Second.Name ||
+                    !pair.First.Options.SequenceEqual(pair.Second.Options)))
+            {
+                RefreshSelection();
+                return;
+            }
+
+            // Address edits leave the table, filters and current cell in place.
+            checkingDevices?.Cancel();
+            if (inspector.Content != null)
+            {
+                var entry = db.Entries(subnet, editingAddress, editingAddress).FirstOrDefault();
+                if (entry != prior) Inspect(subnet, entry ?? new Entry(editingAddress), false);
+            }
+            refreshTable();
+            UpdateCheckButton();
+            UpdateHistory();
+        }
         catch (Exception ex) { Error(this, ex); }
     }
 

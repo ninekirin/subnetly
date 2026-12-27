@@ -1,6 +1,6 @@
 namespace Subnetly;
 
-public sealed class Network
+public sealed record Network
 {
     public static long Parse(string ip)
     {

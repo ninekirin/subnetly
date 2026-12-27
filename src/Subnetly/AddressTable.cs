@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -49,7 +52,52 @@ public partial class MainWindow
     Action? fitCurrentColumns;
     Action? refreshTable;
 
-    Control BuildTable(Subnet subnet, ContentControl columnFilters, long pages)
+    // Replacing ItemsSource resets both scrollbars. Keep a surviving visible IP
+    // at the same screen height when a filter adds or removes rows above it.
+    static void ReplaceRows(DataGrid table, List<AddressRow> rows)
+    {
+        var selected = table.SelectedItem as AddressRow;
+        var column = table.CurrentColumn;
+        var viewport = table.GetVisualDescendants().OfType<DataGridRowsPresenter>().FirstOrDefault();
+        if (viewport == null || rows.Count == 0)
+        {
+            table.ItemsSource = rows;
+            return;
+        }
+        var bars = table.GetVisualDescendants().OfType<ScrollBar>().ToArray();
+        double Offset(Orientation axis) => bars.FirstOrDefault(b => b.Orientation == axis)?.Value ?? 0;
+        var x = Offset(Orientation.Horizontal);
+        var y = Offset(Orientation.Vertical);
+        var anchor = viewport.GetVisualDescendants().OfType<DataGridRow>()
+            .Where(r => r.DataContext is AddressRow item && rows.Contains(item))
+            .OrderByDescending(r => r.DataContext == selected).FirstOrDefault();
+        var item = anchor?.DataContext as AddressRow;
+        var top = anchor?.TranslatePoint(default, viewport)?.Y;
+
+        table.ItemsSource = rows;
+        if (selected != null && rows.Contains(selected))
+        {
+            table.SelectedItem = selected;
+            if (column != null) table.CurrentColumn = column;
+        }
+        table.UpdateLayout();
+        var dy = y - Offset(Orientation.Vertical);
+        if (item != null && top != null)
+        {
+            table.ScrollIntoView(item, null);
+            table.UpdateLayout();
+            var restored = viewport.GetVisualDescendants().OfType<DataGridRow>().FirstOrDefault(r => r.DataContext == item);
+            if (restored?.TranslatePoint(default, viewport) is Point position) dy = position.Y - top.Value;
+        }
+        var delta = new Vector(x - Offset(Orientation.Horizontal), dy);
+        if (delta == default) return;
+        var gesture = ScrollGestureEventArgs.GetNextFreeId();
+        viewport.RaiseEvent(new ScrollGestureEventArgs(gesture, delta));
+        viewport.RaiseEvent(new ScrollGestureEndedEventArgs(gesture));
+        table.UpdateLayout();
+    }
+
+    Control BuildTable(Subnet subnet, ContentControl columnFilters, Action updatePager)
     {
         var fields = vm.Data.Parameters();
         var widths = vm.Data.View.Widths;
@@ -175,7 +223,16 @@ public partial class MainWindow
             var selected = Selected();
             if (selected.Length == 0) return;
             Form("Batch", Stack(Label(T("BatchAsk")), Label($"{subnet.Net}    {selected.Length}", 16, true)),
-                () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release");
+                () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release", refresh: () =>
+                {
+                    checkingDevices?.Cancel();
+                    foreach (var entry in selected) signals.Remove(entry.Address);
+                    if (inspector.Content != null && selected.Any(e => e.Address == editingAddress))
+                        Inspect(subnet, new Entry(editingAddress), false);
+                    refreshTable?.Invoke();
+                    UpdateCheckButton();
+                    UpdateHistory();
+                });
         }
         var batch = Btn("Batch", Release);
         ToolTip.SetTip(batch, T("Multi"));
@@ -258,11 +315,7 @@ public partial class MainWindow
         };
         refreshTable = () =>
         {
-            if (vm.Compact && pages != vm.Pages)
-            {
-                ShowAddresses();
-                return;
-            }
+            if (vm.Compact) updatePager();
             // Keep the viewport and cell selection when editing does not change the visible IPs.
             var previous = rows.ToDictionary(r => r.Item.Address);
             rows.Clear();
@@ -272,7 +325,12 @@ public partial class MainWindow
                 if (row.Item != item) row.Update(subnet, item, fields, Indicator(subnet, item));
                 rows.Add(row);
             }
-            if (!table.ItemsSource.Cast<AddressRow>().SequenceEqual(rows.Where(Match))) Filter();
+            var visible = rows.Where(Match).ToList();
+            if (!table.ItemsSource.Cast<AddressRow>().SequenceEqual(visible))
+            {
+                selection.Reset();
+                ReplaceRows(table, visible);
+            }
             UpdateUsage(subnet);
             measured = null;
             FitColumns();

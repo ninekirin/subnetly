@@ -37,7 +37,7 @@ public partial class MainWindow
         await d.ShowDialog(owner);
     }
 
-    void Form(string key, StackPanel body, Action apply, string submit = "Save", Func<bool>? validate = null)
+    void Form(string key, StackPanel body, Action apply, string submit = "Save", Func<bool>? validate = null, Action? refresh = null)
     {
         var d = Dialog(key, body);
         var save = Btn(submit, () =>
@@ -47,7 +47,8 @@ public partial class MainWindow
                 if (validate?.Invoke() == false) return;
                 apply();
                 d.Close();
-                Build();
+                if (refresh != null) refresh();
+                else Build();
             }
             catch (Exception ex) { Error(d, ex); }
         }, true);

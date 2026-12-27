@@ -118,7 +118,7 @@ public partial class MainWindow
         }
         center.Content = panel;
 
-        void Render()
+        void UpdatePager()
         {
             var pages = vm.Pages;
             vm.Page = Math.Min(vm.Page, pages - 1);
@@ -128,9 +128,14 @@ public partial class MainWindow
             page.Text = (vm.Page + 1).ToString();
             prev.IsEnabled = vm.Page > 0;
             next.IsEnabled = vm.Page + 1 < pages;
+        }
+
+        void Render()
+        {
+            UpdatePager();
             if (vm.Table)
             {
-                area.Content = BuildTable(s, columnFilters, pages);
+                area.Content = BuildTable(s, columnFilters, UpdatePager);
                 return;
             }
             var grid = new Grid { ColumnDefinitions = new(string.Join(',', Enumerable.Repeat("*", 16))) };
