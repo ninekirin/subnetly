@@ -2,7 +2,7 @@ using static Subnetly.Texts;
 
 namespace Subnetly;
 
-internal static class AddressProperties
+internal static partial class AddressProperties
 {
     internal static readonly string[] Columns = ["IP", "Mac", "Host", "Status", "Port", "Description"];
 

@@ -1,4 +1,4 @@
-# Subnetly 0.17.0
+# Subnetly 0.18.0
 
 [下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
@@ -60,6 +60,8 @@ macOS 上如有直连设备缺少 MAC，点击「复制 ARP 命令」，在终�
 表格中单击选中地址，双击打开编辑窗格。矩阵中单击地址即可打开编辑窗格。拖动窗格左边缘可调整宽度。窗格打开时单击表格单元格可聚焦对应字段，只读 IP 列聚焦 MAC 地址。表格默认依次显示 IP、MAC、主机名，Excel 和 CSV 列顺序保持兼容。启用「隐藏空闲地址」可聚焦已分配、预留或 DHCP 地址。在隐藏模式下，「查找下页」可跳到有匹配记录的页面。要找可分配 IP，可在状态筛选中选择「空闲」。
 
 ## 表格
+
+选中单元格后直接输入，或按 F2、回车、右键「编辑单元格」进入编辑。回车保存，Esc 取消。状态和已配置选项的自定义字段使用下拉框。IP、网络地址和广播地址只读。
 
 拖动表头边界调整宽度。右键表头可将该列固定到左侧或取消固定。IP 列默认固定。在表格上方选择列并输入筛选词，可与当前页搜索和状态筛选组合。按 Shift 连选，按 ⌘ 或 Ctrl 加选。点击「释放所选」并确认后清除当前页选中地址的已存记录，可一次撤销。网关仍由子网配置管理。
 
@@ -137,10 +139,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.17.0/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.18.0/win-x64
 ```
 
-| 目标目录（artifacts/0.17.0/ 下） | 入口 |
+| 目标目录（artifacts/0.18.0/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |

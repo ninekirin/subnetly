@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using Avalonia.Interactivity;
 using static Subnetly.Texts;
 
 namespace Subnetly;
@@ -12,6 +14,7 @@ public partial class MainWindow
 {
     static readonly Dictionary<string, KeyGesture> Shortcuts = new()
     {
+        ["EditCell"] = new(Key.F2),
         ["New"] = new(Key.N, Mod | KeyModifiers.Shift),
         ["CloseFile"] = new(Key.W, Mod),
         ["Open"] = new(Key.O, Mod),
@@ -47,6 +50,40 @@ public partial class MainWindow
         return $"{T(key)}   {(mac ? shift + mod : mod + shift)}{letter}";
     }
 
+    void AttachTableKeys(DataGrid table, Action<DataGridColumn, AddressRow> editCell)
+    {
+        table.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Source is ComboBox { IsDropDownOpen: false } && e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                table.CommitEdit();
+                return;
+            }
+            if (e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox) || table.SelectedItem is not AddressRow row ||
+                table.CurrentColumn == null || table.SelectedItems.Count != 1) return;
+            if (Shortcuts["EditCell"].Matches(e) || e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                editCell(table.CurrentColumn, row);
+            }
+        }, RoutingStrategies.Tunnel);
+        table.AddHandler(TextInputEvent, (_, e) =>
+        {
+            if (string.IsNullOrEmpty(e.Text) || e.Text.Any(char.IsControl) ||
+                e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox) ||
+                table.SelectedItems.Count != 1 || table.SelectedItem is not AddressRow row ||
+                table.CurrentColumn is not { IsReadOnly: false } column) return;
+            editCell(column, row);
+            if (column.GetCellContent(row) is TextBox editor)
+            {
+                editor.Text = e.Text;
+                editor.CaretIndex = e.Text.Length;
+            }
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+    }
+
     void HandleKey(object? sender, KeyEventArgs e)
     {
         if (e.Handled || !IsEnabled) return;
@@ -56,6 +93,7 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.F2) return;
         var key = Shortcuts.FirstOrDefault(p => p.Value.Matches(e)).Key;
         if (key == null && !OperatingSystem.IsMacOS() && e.KeyModifiers == Mod && e.Key == Key.Y) key = "Redo";
         if (key == null || !Enabled(key)) return;

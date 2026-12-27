@@ -266,3 +266,6 @@ RunArp|Run the copied command in Terminal, then click Paste ARP Table.|请在终
 PasteArp|Paste ARP Table|粘贴 ARP 表|貼上 ARP 表|貼上 ARP 表
 NoArpMatches|No matching MAC addresses in the clipboard.|剪贴板中没有匹配的 MAC 地址。|剪貼簿中沒有相符的 MAC 位址。|剪貼簿中沒有相符的 MAC 位址。
 ArpFilled|Filled in {0} MAC addresses.|已补齐 {0} 个 MAC 地址。|已補上 {0} 個 MAC 位址。|已補上 {0} 個 MAC 位址。
+EditCell|Edit cell|编辑单元格|編輯儲存格|編輯儲存格
+BadStatus|Invalid status|状态无效|狀態無效|狀態無效
+BadChoice|Invalid choice for {0}|{0} 选项无效|{0} 選項無效|{0} 選項無效

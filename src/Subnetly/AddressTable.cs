@@ -10,16 +10,6 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    sealed class AddressColumn(bool showVendor, bool showSignal) : DataGridTextColumn
-    {
-        protected override Control GenerateElement(DataGridCell cell, object dataItem)
-        {
-            var text = base.GenerateElement(cell, dataItem);
-            if (showVendor) text.Bind(ToolTip.TipProperty, new Binding(nameof(AddressRow.VendorHint)));
-            return showSignal ? WithIndicator(text) : text;
-        }
-    }
-
     public sealed class AddressRow : ObservableObject
     {
         public Entry Item { get; private set; } = null!;
@@ -59,7 +49,7 @@ public partial class MainWindow
         {
             AutoGenerateColumns = false,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            IsReadOnly = true,
+            IsReadOnly = false,
             CanUserResizeColumns = true,
             CanUserReorderColumns = false,
             SelectionMode = DataGridSelectionMode.Extended,
@@ -130,12 +120,12 @@ public partial class MainWindow
                 FitColumns();
                 pin.Header = T(pinned.Contains(key) ? "UnpinColumn" : "PinColumn");
             };
-            var col = new AddressColumn(key == "standard:Mac", i == 0)
+            var col = new AddressColumn(i, i < AddressProperties.Columns.Length ? null : fields[i - AddressProperties.Columns.Length])
             {
                 Header = header,
                 MinWidth = 65,
                 Width = new DataGridLength(65),
-                Binding = new Binding($"Cells[{i}]") { Mode = BindingMode.OneWay },
+                IsReadOnly = i == 0,
                 CanUserSort = false
             };
             columnsByKey.Add(key, col);
@@ -180,6 +170,15 @@ public partial class MainWindow
         }
         table.SelectionChanged += (_, _) => { UpdateSelection(); if (table.SelectedItems.Count != 1) inspector.Content = null; };
         UpdateSelection();
+        var error = Label("");
+        error.IsVisible = false;
+        var editCell = EnableCellEditing(table, subnet, fields, error);
+        DataGridColumn? contextColumn = null;
+        table.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(table).Properties.IsRightButtonPressed)
+                contextColumn = HitColumn(table, e.Source as Visual);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         void Activate(object? source, bool open)
         {
             if (!open && inspector.Content == null) return;
@@ -196,15 +195,23 @@ public partial class MainWindow
         {
             if (e.Row.DataContext is not AddressRow r) return;
             if (e.Row.Tag == null) { e.Row.Bind(BackgroundProperty, new Binding(nameof(AddressRow.Tint))); e.Row.Tag = true; }
+            DataGridColumn? ContextColumn() => contextColumn ?? table.CurrentColumn;
             var menu = new ContextMenu();
-            foreach (var key in new[] { "Copy", "CopyProperties", "Edit", "Release", "Batch" })
+            menu.Closed += (_, _) => contextColumn = null;
+            foreach (var key in new[] { "Copy", "CopyProperties", "EditCell", "Edit", "Release", "Batch" })
             {
                 var action = new MenuItem { Header = T(key) };
+                if (key == "EditCell")
+                {
+                    action.InputGesture = Shortcuts[key];
+                    menu.Opening += (_, _) => action.IsEnabled = ContextColumn()?.IsReadOnly == false && subnet.Net.Contains(r.Item.Address);
+                }
                 action.Click += (_, _) =>
                 {
                     if (key == "Batch") Release();
                     else if (key == "Copy") Copy(r.Item.IP);
                     else if (key == "CopyProperties") CopyProperties(subnet, r.Item);
+                    else if (key == "EditCell") { if (ContextColumn() is { } target) editCell(target, r); }
                     else if (key == "Edit") Inspect(subnet, r.Item, true);
                     else if (CanRelease(r)) SaveAddress(subnet, new(r.Item.Address));
                 };
@@ -227,6 +234,7 @@ public partial class MainWindow
         var panel = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
         batch.Margin = new Thickness(0, 8, 0, 0);
         Attach(panel, batch, Dock.Bottom);
+        Attach(panel, error, Dock.Bottom);
         panel.Children.Add(table);
         return panel;
     }
