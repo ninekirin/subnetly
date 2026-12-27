@@ -62,6 +62,33 @@ public partial class TableEditingTests
     static readonly RawInputModifiers Modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
     [AvaloniaFact]
+    public async Task DragPastRightEdgeScrollsAcrossFrozenGridUntilRelease()
+    {
+        using var sheet = new Sheet();
+        var table = sheet.Table;
+        foreach (var column in table.Columns) column.Width = new DataGridLength(240);
+        sheet.Window.UpdateLayout();
+        var start = sheet.At(2, 0);
+        var beyond = new Point(table.TranslatePoint(new(table.Bounds.Width, 0), sheet.Window)!.Value.X + 12, start.Y);
+        var bar = table.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+            .Single(b => b.Orientation == Avalonia.Layout.Orientation.Horizontal);
+        Assert.True(bar.Maximum > 0);
+        sheet.Window.MouseDown(start, MouseButton.Left);
+        sheet.Window.MouseMove(beyond);
+        for (int i = 0; i < 40 && bar.Value < 280; i++) await Task.Delay(40);
+        Assert.True(bar.Value >= 280, $"Scroll offset: {bar.Value}");
+        sheet.Window.MouseUp(beyond, MouseButton.Left);
+        Sheet.Flush();
+        var offset = bar.Value;
+        await Task.Delay(120);
+        Assert.Equal(offset, bar.Value);
+        Assert.Equal(start.X, sheet.At(2, 0).X);
+        sheet.Press(PhysicalKey.C, Modifier);
+        var copied = await sheet.Window.Clipboard!.TryGetTextAsync();
+        Assert.StartsWith($"10.0.0.2\t\tEV-02\t{Texts.T("Assigned")}\tGE2", copied);
+    }
+
+    [AvaloniaFact]
     public async Task SelectAllReplacesThePreviousCellOrRectangleAndCopiesTheDisplayedPage()
     {
         using var sheet = new Sheet();

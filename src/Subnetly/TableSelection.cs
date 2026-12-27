@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace Subnetly;
@@ -16,7 +18,11 @@ public partial class MainWindow
         readonly record struct Cell(AddressRow Row, AddressColumn Column);
         Cell? anchor, end;
         IPointer? dragPointer;
-        Point start;
+        readonly DispatcherTimer scroll = new() { Interval = TimeSpan.FromMilliseconds(40) };
+        DataGridRowsPresenter? viewport;
+        int gesture;
+        Point start, pointer;
+        Vector velocity;
         AddressRow[] marked = [];
         AddressColumn[] columns = [];
 
@@ -30,6 +36,14 @@ public partial class MainWindow
         {
             this.table = table;
             this.titles = titles;
+            scroll.Tick += (_, _) =>
+            {
+                if (viewport == null || dragPointer == null) return;
+                viewport.RaiseEvent(new ScrollGestureEventArgs(gesture, velocity));
+                table.UpdateLayout();
+                ExtendAtPointer();
+            };
+            table.DetachedFromVisualTree += (_, _) => EndDrag();
             table.SelectionChanged += (_, _) =>
             {
                 if (anchor != null) return;
@@ -43,12 +57,11 @@ public partial class MainWindow
             {
                 if (e.Pointer != dragPointer) return;
                 Move(e);
-                dragPointer = null;
-                if (e.Pointer.Captured == table) e.Pointer.Capture(null);
+                EndDrag();
             }, RoutingStrategies.Tunnel, true);
             table.PointerCaptureLost += (_, e) =>
             {
-                if (e.Pointer == dragPointer && e.Pointer.Captured != table) dragPointer = null;
+                if (e.Pointer == dragPointer && e.Pointer.Captured != table) EndDrag();
             };
         }
 
@@ -65,7 +78,23 @@ public partial class MainWindow
             marked = [];
             columns = [];
             anchor = end = null;
+            EndDrag();
+        }
+
+        void EndDrag()
+        {
+            var captured = dragPointer;
             dragPointer = null;
+            StopScrolling();
+            viewport = null;
+            if (captured?.Captured == table) captured.Capture(null);
+        }
+
+        void StopScrolling()
+        {
+            if (!scroll.IsEnabled) return;
+            scroll.Stop();
+            viewport?.RaiseEvent(new ScrollGestureEndedEventArgs(gesture));
         }
 
         void Press(object? sender, PointerPressedEventArgs e)
@@ -93,25 +122,47 @@ public partial class MainWindow
             Reset();
             if (e.KeyModifiers.HasFlag(Mod)) return;
             anchor = target;
-            start = e.GetPosition(table);
+            viewport = source.FindAncestorOfType<DataGridRowsPresenter>();
+            if (viewport == null) return;
+            start = e.GetPosition(viewport);
             dragPointer = e.Pointer;
         }
 
         void Move(PointerEventArgs e)
         {
             // macOS may omit the left-button flag on drag events. Track the initiating pointer instead.
-            if (e.Pointer != dragPointer || anchor == null) return;
-            var point = e.GetPosition(table);
-            if (end == null && Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) < 4) return;
-            if (table.InputHitTest(point) is not Visual source ||
-                source.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
-                HitColumn(table, source) is not AddressColumn column) return;
-            var target = new Cell(row, column);
-            if (target == (end ?? anchor)) return;
-            Extend(target);
+            if (e.Pointer != dragPointer || anchor == null || viewport == null) return;
+            pointer = e.GetPosition(viewport);
+            if (end == null && Math.Abs(pointer.X - start.X) + Math.Abs(pointer.Y - start.Y) < 4) return;
             if (!table.IsKeyboardFocusWithin) table.Focus();
             e.Pointer.Capture(table);
             e.Handled = true;
+            ExtendAtPointer();
+
+            // Keep scrolling while the pointer stays at the edge, even outside the grid.
+            static double Speed(double position, double extent) =>
+                Math.Clamp(position - extent + 24, 0, 36) - Math.Clamp(24 - position, 0, 36);
+            velocity = new(Speed(pointer.X, viewport.Bounds.Width), Speed(pointer.Y, viewport.Bounds.Height));
+            if (velocity == default) StopScrolling();
+            else if (!scroll.IsEnabled)
+            {
+                gesture = ScrollGestureEventArgs.GetNextFreeId();
+                scroll.Start();
+            }
+        }
+
+        void ExtendAtPointer()
+        {
+            if (viewport == null) return;
+            var size = viewport.Bounds.Size;
+            if (size.Width < 36 || size.Height < 36) return;
+            // Stay inside the rows, clear of the overlay scrollbars.
+            var point = new Point(Math.Clamp(pointer.X, 2, size.Width - 17), Math.Clamp(pointer.Y, 2, size.Height - 17));
+            if (viewport.InputHitTest(point) is not Visual source ||
+                source.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
+                HitColumn(table, source) is not AddressColumn column) return;
+            var target = new Cell(row, column);
+            if (target != (end ?? anchor)) Extend(target);
         }
 
         void Extend(Cell target)
