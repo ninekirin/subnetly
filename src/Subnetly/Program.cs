@@ -57,6 +57,10 @@ public class App : Application
             var workspace = new Workspace();
             var window = new MainWindow(workspace);
             desktop.MainWindow = window;
+            desktop.ShutdownRequested += (_, e) =>
+            {
+                if (window.DeferExit(() => desktop.TryShutdown())) e.Cancel = true;
+            };
             var pending = DocumentPath(desktop.Args);
             bool started = false;
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime lifetime)

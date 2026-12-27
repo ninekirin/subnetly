@@ -271,20 +271,22 @@ public sealed class WorkbookImport
         return path + extension;
     }
 
+    internal void Populate(Store db)
+    {
+        foreach (var field in Fields) db.Define(field);
+        foreach (var block in Blocks)
+        {
+            var s = block.Subnet;
+            db.Import(s with { Id = db.Save(s) }, block.Entries);
+        }
+    }
+
     public void Create(string destination, bool replace = false, bool upgrade = false)
     {
         var temp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            using (var db = new Store(temp, true))
-            {
-                foreach (var field in Fields) db.Define(field);
-                foreach (var block in Blocks)
-                {
-                    var s = block.Subnet;
-                    db.Import(s with { Id = db.Save(s) }, block.Entries);
-                }
-            }
+            using (var db = new Store(temp, true)) Populate(db);
             if (replace && File.Exists(destination) && new FileInfo(destination).Length > 0)
             {
                 using var source = new Store(temp);

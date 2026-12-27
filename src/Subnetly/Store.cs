@@ -109,6 +109,7 @@ public sealed partial class Store : IDisposable
                 var view = JsonSerializer.Deserialize<TablePreferences>(json);
                 if (view is { Widths: not null, Pinned: not null }) View = view;
             }
+            if (memory) savedView = JsonSerializer.Serialize(View);
         }
         catch { Dispose(); throw; }
     }

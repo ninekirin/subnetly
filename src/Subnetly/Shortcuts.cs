@@ -38,10 +38,10 @@ public partial class MainWindow
         ["Discover"] = new(Key.D, Mod | KeyModifiers.Shift),
         ["Settings"] = new(Key.OemComma, Mod)
     };
-    static readonly string[] FileKeys = ["New", "Open", "Recent", "SaveAs", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
-    static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "Save", "PasteTable", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
+    static readonly string[] FileKeys = ["New", "Open", "Recent", "Save", "SaveAs", "AutoSave", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
+    static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "PasteTable", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
     static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "NatTester", "-", "Fields", "Settings", "-", "CheckUpdates", "About"];
-    Action? saveEditor;
+    Func<bool>? saveEditor;
 
     static string Hint(string key)
     {
@@ -135,8 +135,8 @@ public partial class MainWindow
         "PasteTable" => vm.Table && vm.Current != null,
         "Recent" => vm.Options.RecentFiles is { Length: > 0 },
         "ResetWidths" => vm.IsOpen && vm.Data.View.Widths.Count > 0,
-        "GlobalFind" or "SaveAs" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
-        "Save" => inspector.Content != null && saveEditor != null,
+        "GlobalFind" or "Save" or "SaveAs" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
+        "Reveal" => vm.IsOpen && !vm.IsUntitled,
         "Import" or "Export" or "Excel" or "Grid" or "Table" or "Search" => vm.Current != null,
         "Undo" => vm.IsOpen && vm.Data.CanUndo || FocusManager?.GetFocusedElement() is TextBox { CanUndo: true },
         "Redo" => vm.IsOpen && vm.Data.CanRedo || FocusManager?.GetFocusedElement() is TextBox { CanRedo: true },
@@ -161,9 +161,10 @@ public partial class MainWindow
                 else _ = PasteTable(true);
                 break;
             case "DefaultApp": DefaultApp(); break;
-            case "CloseFile": vm.CloseFile(); Build(); break;
+            case "AutoSave": _ = ToggleAutoSave(); break;
             case "Add": SubnetForm(null); break;
-            case "Save": saveEditor?.Invoke(); break;
+            case "Save": _ = SaveFile(); break;
+            case "SaveAs": _ = SaveFile(true); break;
             case "ResetWidths":
                 vm.Data.View.Widths.Clear();
                 fitCurrentColumns?.Invoke();
@@ -200,6 +201,12 @@ public partial class MainWindow
         {
             if (key == "-") { menu.Items.Add(new Separator()); continue; }
             var item = new MenuItem { Header = MenuTitle(key), InputGesture = Shortcuts.GetValueOrDefault(key), IsEnabled = Enabled(key) };
+            if (key == "AutoSave")
+            {
+                autoSaveItem = item;
+                item.ToggleType = MenuItemToggleType.CheckBox;
+                item.IsChecked = vm.Options.AutoSave;
+            }
             if (key == "Recent") recentMenu = item;
             else item.Click += (_, _) => InvokeCommand(key);
             menu.Opening += (_, _) => item.IsEnabled = Enabled(key);

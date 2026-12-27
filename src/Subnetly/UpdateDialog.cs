@@ -108,7 +108,7 @@ public partial class MainWindow
         });
         install.Click += async (_, _) =>
         {
-            if (update == null) return;
+            if (update == null || !await CanLeaveDocument(dialog)) return;
             var token = cancel.Token;
             proxy.IsEnabled = retry.IsEnabled = install.IsEnabled = false;
             try
@@ -124,6 +124,7 @@ public partial class MainWindow
                 var release = update;
                 await Task.Run(() => release.Install(useProxy, report, limit.Token));
                 if (dialog.IsVisible) dialog.Close();
+                closingApproved = true;
                 Close();
             }
             catch (Exception)

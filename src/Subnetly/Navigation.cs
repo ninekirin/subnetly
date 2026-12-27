@@ -82,6 +82,7 @@ public partial class MainWindow
     void RefreshNativeCommands()
     {
         foreach (var pair in nativeItems) pair.Value.IsEnabled = Enabled(pair.Key);
+        if (nativeItems.TryGetValue("AutoSave", out var toggle)) toggle.IsChecked = vm.Options.AutoSave;
     }
     void SetMenus()
     {
@@ -100,6 +101,7 @@ public partial class MainWindow
             {
                 if (key == "-") { menu.Items.Add(new NativeMenuItemSeparator()); continue; }
                 var item = new NativeMenuItem(MenuTitle(key)) { Gesture = Shortcuts.GetValueOrDefault(key) };
+                if (key == "AutoSave") item.ToggleType = NativeMenuItemToggleType.CheckBox;
                 if (key == "Recent") item.Menu = nativeRecent = new NativeMenu();
                 else item.Click += (_, _) => InvokeCommand(key);
                 menu.Items.Add(item);

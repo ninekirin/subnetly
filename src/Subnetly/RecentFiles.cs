@@ -47,7 +47,7 @@ public partial class MainWindow
         {
             // A permissions error is not evidence that the file has been removed.
             File.GetAttributes(path);
-            if (!vm.IsOpen || !Preferences.PathComparer.Equals(Path.GetFullPath(vm.Data.Path), path))
+            if (!vm.IsOpen || vm.IsUntitled || !Preferences.PathComparer.Equals(Path.GetFullPath(vm.Data.Path), path))
                 await OpenDatabase(path);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)

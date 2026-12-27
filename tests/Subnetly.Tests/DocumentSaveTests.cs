@@ -48,6 +48,10 @@ public partial class DocumentSaveTests : IDisposable
         var db = vm.Data;
         db.Change(() => db.Save(Office));
         Assert.True(vm.IsDirty);
+        db.Step(false);
+        Assert.False(vm.IsDirty);
+        db.Step(true);
+        Assert.True(vm.IsDirty);
         Assert.Equal([FileName], vm.Options.RecentFiles!);
         Assert.False(File.Exists(CopyName));
         vm.SaveDocument(CopyName);

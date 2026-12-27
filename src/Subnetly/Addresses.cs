@@ -255,7 +255,7 @@ public partial class MainWindow
         catch (Exception ex) { Error(this, ex); }
     }
 
-    void SaveAddress(Subnet s, Entry e)
+    bool SaveAddress(Subnet s, Entry e)
     {
         try
         {
@@ -287,8 +287,9 @@ public partial class MainWindow
                 UpdateLayout();
                 editorScroll!.Offset = editorOffset;
             }
+            return true;
         }
-        catch (Exception ex) { Error(this, ex); }
+        catch (Exception ex) { Error(this, ex); return false; }
     }
 
     readonly List<Control> editorFields = [];
@@ -314,6 +315,8 @@ public partial class MainWindow
         editorFields.Clear();
         editingAddress = e.Address;
         saveEditor = null;
+        editorSave = null;
+        editorChanged = null;
         void CloseEditor() => inspector.Content = null;
         var dismiss = PlainButton("Close", CloseEditor);
         dismiss.Content = new PathIcon
@@ -407,8 +410,10 @@ public partial class MainWindow
         current = () => new(e.Address, (State)state.SelectedIndex, Value(host), MacAddress.Normalize(Value(mac)),
             Value(notes), Value(port), Extras());
         saveEditor = () => SaveAddress(s, current());
-        var save = Btn("Save", saveEditor, true);
-        ToolTip.SetTip(save, Hint("Save"));
+        var initial = current();
+        editorChanged = () => current() != initial;
+        var save = editorSave = Btn(vm.Options.AutoSave ? "Save" : "Apply", () => saveEditor(), true);
+        UpdateTitle();
         RefreshNativeCommands();
         actions.Margin = new(0, 12, 0, 0);
         foreach (var button in new[] { save, Btn("Release", () => SaveAddress(s, new(e.Address))), Btn("Close", CloseEditor) })
@@ -421,6 +426,11 @@ public partial class MainWindow
         }
         // The IP is read-only, so its column focuses the first editable field.
         editorFields.InsertRange(0, [mac, mac, host, state, port, notes]);
+        foreach (var field in editorFields.Distinct())
+        {
+            if (field is TextBox text) text.TextChanging += (_, _) => UpdateTitle();
+            if (field is ComboBox choice) choice.SelectionChanged += (_, _) => UpdateTitle();
+        }
         if (focus) FocusField(1);
     }
 }

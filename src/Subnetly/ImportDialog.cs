@@ -84,6 +84,17 @@ public partial class MainWindow
         dialog.Closed += (_, _) => version++;
         dialog.Opened += async (_, _) => await Preview();
         if (!await dialog.ShowDialog<bool>(this) || plan == null) return;
+        if (!await CanLeaveDocument()) return;
+        if (!vm.Options.AutoSave)
+        {
+            var draft = Store.Untitled();
+            try { draft.Change(() => plan.Populate(draft)); }
+            catch { draft.Dispose(); throw; }
+            vm.Open(draft);
+            filterText = "";
+            Build();
+            return;
+        }
         var file = await StorageProvider.SaveFilePickerAsync(new()
         {
             Title = T("ImportNew"),

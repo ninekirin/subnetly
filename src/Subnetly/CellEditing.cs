@@ -61,7 +61,7 @@ public partial class MainWindow
         return table.Columns.FirstOrDefault(c => ReferenceEquals(c.GetCellContent(row), cell.Content));
     }
 
-    Action<DataGridColumn, AddressRow> EnableCellEditing(DataGrid table, Subnet subnet, List<Parameter> fields, TextBlock error)
+    Action<DataGridColumn, AddressRow> EnableCellEditing(DataGrid table, Subnet subnet, List<Parameter> fields, TextBlock error, TableSelection selection)
     {
         bool requested = false;
         Entry? pending = null;
@@ -80,6 +80,29 @@ public partial class MainWindow
             // Keep double-click for the inspector. Only explicit cell edits enter the grid editor.
             e.Cancel = !requested;
             if (!e.Cancel) error.IsVisible = false;
+        };
+        Action? stopWatching = null;
+        table.PreparingCellForEdit += (_, e) =>
+        {
+            var row = (AddressRow)e.Row.DataContext!;
+            int index = ((AddressColumn)e.Column).Index;
+            var initial = index == 3 ? T(row.Item.Status.ToString()) : row.Cells[index];
+            void Changed(object? sender, EventArgs args)
+            {
+                var value = sender is ComboBox choice ? choice.SelectedItem?.ToString() : ((TextBox)sender!).Text;
+                selection.CellChanged = value != initial;
+                UpdateTitle();
+            }
+            if (e.EditingElement is TextBox box)
+            {
+                box.TextChanging += Changed;
+                stopWatching = () => box.TextChanging -= Changed;
+            }
+            if (e.EditingElement is ComboBox choice)
+            {
+                choice.SelectionChanged += Changed;
+                stopWatching = () => choice.SelectionChanged -= Changed;
+            }
         };
         table.CellEditEnding += (_, e) =>
         {
@@ -102,6 +125,10 @@ public partial class MainWindow
         };
         table.CellEditEnded += (_, e) =>
         {
+            stopWatching?.Invoke();
+            stopWatching = null;
+            selection.CellChanged = false;
+            UpdateTitle();
             if (e.EditAction == DataGridEditAction.Commit && pending is { } item)
             {
                 pending = null;

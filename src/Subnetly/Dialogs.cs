@@ -27,9 +27,16 @@ public partial class MainWindow
         return w;
     }
 
-    static async void Error(Window owner, Exception ex)
+    static async void Error(Window owner, Exception ex, string? key = null)
     {
-        var msg = Label(T(ex is FileVersionException ? "NewerFormat" : ex is ExcelLimitException ? "ExcelLimit" : ex is FormatException ? "Invalid" : "Error"));
+        key ??= ex switch
+        {
+            FileVersionException => "NewerFormat",
+            ExcelLimitException => "ExcelLimit",
+            FormatException => "Invalid",
+            _ => "Error"
+        };
+        var msg = Label(T(key));
         msg.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var panel = Stack(msg);
         var d = Dialog("SubnetlyTitle", panel);
@@ -288,6 +295,8 @@ public partial class MainWindow
     {
         try
         {
+            if (vm.IsOpen && !vm.IsUntitled && Preferences.PathComparer.Equals(vm.Data.Path, path)) return;
+            if (!await CanLeaveDocument()) return;
             Store store;
             try { store = new Store(path); }
             catch (FileVersionException error)
@@ -305,6 +314,12 @@ public partial class MainWindow
     {
         try
         {
+            if (key is "New" or "CloseFile")
+            {
+                if (!await CanLeaveDocument()) return;
+                if (key == "CloseFile") { vm.CloseFile(); Build(); return; }
+                if (!vm.Options.AutoSave) { vm.Open(Store.Untitled()); Build(); return; }
+            }
             if (key == "Reveal")
             {
                 var pathToFile = Path.GetFullPath(vm.Data.Path);
@@ -319,7 +334,7 @@ public partial class MainWindow
             if (key == "ReadExcel") { await ImportExcel(); return; }
             var exporting = key is "Excel" or "Export";
             var subnet = vm.Current;
-            var database = vm.IsOpen ? vm.Data.Path : "";
+            var database = vm.IsOpen ? DocumentName : "";
             if (exporting && subnet == null) return;
             var ext = key switch { "Excel" => "xlsx", "Import" or "Export" => "csv", _ => "subnetly" };
             var type = new FilePickerFileType(ext) { Patterns = [$"*.{ext}"] };
@@ -356,28 +371,11 @@ public partial class MainWindow
             if (path == null) return;
             switch (key)
             {
-                case "New": vm.Open(new Store(path, true)); Build(); break;
-                case "SaveAs":
-                    var destination = WorkbookImport.Destination(path);
-                    if (File.Exists(destination) && destination != path)
-                    {
-                        var body = Stack(Label(T("ReplaceAsk")), Label(Path.GetFileName(destination)));
-                        var prompt = Dialog("SaveAs", body);
-                        body.Children.Add(Row(Btn("Cancel", () => prompt.Close(false)), Btn("Replace", () => prompt.Close(true), true)));
-                        if (!await prompt.ShowDialog<bool>(this)) return;
-                    }
-                    var current = vm.Current?.Id;
-                    vm.Open(vm.Data.SaveAs(destination));
-                    if (current != null) vm.Select(vm.Data.Subnets().First(s => s.Id == current));
-                    Build();
-                    break;
+                case "New": vm.Open(new Store(WorkbookImport.Destination(path), true)); Build(); break;
                 case "Excel":
                 case "Export":
-                    await Task.Run(() =>
-                    {
-                        using var sourceDb = new Store(database);
-                        AddressExport.Save(path, sourceDb, key == "Excel" ? null : subnet, titleKey, options);
-                    });
+                    using (var snapshot = vm.Data.ExportSnapshot())
+                        await Task.Run(() => AddressExport.Save(path, snapshot, key == "Excel" ? null : subnet, titleKey, options));
                     break;
             }
         }

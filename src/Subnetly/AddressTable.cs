@@ -246,7 +246,7 @@ public partial class MainWindow
         UpdateSelection();
         var error = Label("");
         error.IsVisible = false;
-        var editCell = EnableCellEditing(table, subnet, fields, error);
+        var editCell = EnableCellEditing(table, subnet, fields, error, selection);
         void CopySelection(bool headers)
         {
             if (selection.CopyText(headers) is { } text) Copy(text);

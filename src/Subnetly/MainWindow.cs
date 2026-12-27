@@ -57,6 +57,12 @@ public partial class MainWindow : Window
     public MainWindow(Workspace workspace)
     {
         vm = workspace;
+        ChooseDocumentPath = PickDocumentPath;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Workspace.IsDirty)) UpdateTitle();
+        };
+        Closing += (_, e) => { if (DeferExit(Close)) e.Cancel = true; };
         if (OperatingSystem.IsWindows())
         {
             using var icon = typeof(MainWindow).Assembly.GetManifestResourceStream("Subnetly.Assets.Window.png")!;
@@ -147,7 +153,6 @@ public partial class MainWindow : Window
             _ => ThemeVariant.Default
         };
         ApplyPalette();
-        Title = vm.IsOpen ? Path.GetFileName(vm.Data.Path) : "Subnetly";
         SetMenus();
         Content = null;
         matrixScroll = null;
@@ -156,16 +161,20 @@ public partial class MainWindow : Window
         inspector = new(); center = new(); footer = Label("");
         search = null;
         saveEditor = null;
+        editorChanged = null;
+        editorSave = null;
+        inspector.PropertyChanged += (_, e) => { if (e.Property == ContentControl.ContentProperty) UpdateTitle(); };
+        UpdateTitle();
         var root = new DockPanel();
         statusBar = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new(18, 7), IsVisible = vm.Current != null };
 
         var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = BrandBlue, Width = 23, Height = 23 };
-        var files = MenuButton("Data", FileKeys);
+        var files = fileMenu = MenuButton("Data", FileKeys);
         RefreshRecentMenus();
         var edit = MenuButton("Edit", EditKeys);
         var tools = MenuButton("Tools", ToolKeys);
-        if (vm.IsOpen) ToolTip.SetTip(files, vm.Data.Path);
+        if (vm.IsOpen && !vm.IsUntitled) ToolTip.SetTip(files, vm.Data.Path);
         var add = Btn("Add", () => SubnetForm(null), true);
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.HorizontalContentAlignment = HorizontalAlignment.Center;

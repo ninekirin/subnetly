@@ -26,6 +26,8 @@ public partial class MainWindow
         AddressRow[] marked = [];
         AddressColumn[] columns = [];
 
+        public bool CellChanged { get; set; }
+        public bool CommitCell() => table.CommitEdit();
         public bool IsPressed => dragPointer != null;
         public bool HasRange => marked.Length > 0;
 
