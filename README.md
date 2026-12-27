@@ -1,4 +1,4 @@
-# Subnetly 0.16.2
+# Subnetly 0.17.0
 
 [下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
@@ -54,6 +54,8 @@ macOS 上如有直连设备缺少 MAC，点击「复制 ARP 命令」，在终�
 选中左侧子网后按 ↑ / ↓ 可按列表顺序跨组切换。排序窗格以勾号和背景色标出当前组。表格隐藏空闲地址时，整个子网的占用记录（含网关）按 IP 排序，每 256 条一页，只有一页时隐藏分页栏。
 
 子网备注与 CIDR 在标题下方共用文字基线。宽屏下可用范围、网关、VLAN、网络地址和广播地址同排显示。空间不足时点击「展开详情」查看网络地址和广播地址。底栏左侧显示利用率和空闲地址数，右侧显示分页，分页显隐时单行高度保持 34 点，空间不足时分页自动换行。右上角的「…」菜单用于编辑或删除子网。表格中点击「筛选列」打开列筛选，再次点击收起并清空条件。选中有记录的地址后，表格下方显示「释放所选」。
+
+在表格行或矩阵格上右键选择「复制属性」，可复制带表头的一行数据，直接粘贴到 Excel。列顺序为 IP、MAC、主机名、状态、交换机端口、描述和自定义字段。右键菜单读取已保存的数据，编辑窗格中的「复制属性」包含当前未保存的输入。复制不会修改文件。「复制 IP」仅复制地址。
 
 表格中单击选中地址，双击打开编辑窗格。矩阵中单击地址即可打开编辑窗格。拖动窗格左边缘可调整宽度。窗格打开时单击表格单元格可聚焦对应字段，只读 IP 列聚焦 MAC 地址。表格默认依次显示 IP、MAC、主机名，Excel 和 CSV 列顺序保持兼容。启用「隐藏空闲地址」可聚焦已分配、预留或 DHCP 地址。在隐藏模式下，「查找下页」可跳到有匹配记录的页面。要找可分配 IP，可在状态筛选中选择「空闲」。
 
@@ -135,10 +137,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.16.2/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.17.0/win-x64
 ```
 
-| 目标目录（artifacts/0.16.2/ 下） | 入口 |
+| 目标目录（artifacts/0.17.0/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |

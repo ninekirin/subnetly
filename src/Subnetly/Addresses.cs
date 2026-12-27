@@ -166,13 +166,14 @@ public partial class MainWindow
                     if (inspector.Content == null || editingAddress != entry.Address) Inspect(s, entry, true);
                 };
                 var menu = new ContextMenu();
-                foreach (string key in new[] { "Copy", "Edit", "Release" })
+                foreach (string key in new[] { "Copy", "CopyProperties", "Edit", "Release" })
                 {
-                    var item = new MenuItem { Header = T(key), IsEnabled = editable || key == "Copy" };
+                    var item = new MenuItem { Header = T(key), IsEnabled = editable || key is "Copy" or "CopyProperties" };
                     item.Click += (_, _) =>
                     {
                         if (key == "Edit") Inspect(s, entry, true);
-                        else if (key == "Copy") Copy(entry);
+                        else if (key == "Copy") Copy(entry.IP);
+                        else if (key == "CopyProperties") CopyProperties(s, entry);
                         else SaveAddress(s, new(entry.Address));
                     };
                     menu.Items.Add(item);
@@ -230,9 +231,16 @@ public partial class MainWindow
         Render();
     }
 
-    async void Copy(Entry e)
+    void CopyProperties(Subnet subnet, Entry entry)
     {
-        try { if (Clipboard != null) await Clipboard.SetTextAsync(e.IP); }
+        var status = T(Kind(subnet, entry));
+        if (entry.Address == subnet.Router) status += $" ({T(Workspace.Effective(subnet, entry).ToString())})";
+        Copy(AddressProperties.ClipboardText(entry, status, vm.Data.Parameters()));
+    }
+
+    async void Copy(string text)
+    {
+        try { if (Clipboard != null) await Clipboard.SetTextAsync(text); }
         catch (Exception ex) { Error(this, ex); }
     }
 
@@ -315,7 +323,9 @@ public partial class MainWindow
         var title = new DockPanel { Margin = new(0, 0, 0, 10) };
         Attach(title, dismiss, Dock.Right);
         title.Children.Add(Label(e.IP, 19, true));
-        var panel = Stack(Row(Btn("Copy", () => Copy(e)), Label(T(Kind(s, e)))));
+        Func<Entry> current = () => e;
+        var panel = Stack(Flow(Btn("Copy", () => Copy(e.IP)), Btn("CopyProperties", () => CopyProperties(s, current())),
+            Label(T(Kind(s, e)))));
         var layout = new DockPanel();
         Attach(layout, title);
         var actions = new Grid { ColumnDefinitions = new("*,*,*"), ColumnSpacing = 6 };
@@ -386,7 +396,9 @@ public partial class MainWindow
         notes.VerticalContentAlignment = VerticalAlignment.Top;
         notes.TextWrapping = TextWrapping.Wrap;
         notes.MinHeight = 68;
-        saveEditor = () => SaveAddress(s, new(e.Address, (State)state.SelectedIndex, Value(host), Value(mac), Value(notes), Value(port), Extras()));
+        current = () => new(e.Address, (State)state.SelectedIndex, Value(host), MacAddress.Normalize(Value(mac)),
+            Value(notes), Value(port), Extras());
+        saveEditor = () => SaveAddress(s, current());
         var save = Btn("Save", saveEditor, true);
         ToolTip.SetTip(save, Hint("Save"));
         RefreshNativeCommands();

@@ -32,8 +32,7 @@ public partial class MainWindow
             Item = item;
             Indicator = indicator;
             OnPropertyChanged(nameof(Indicator));
-            var extra = item.Values();
-            Cells = [item.IP, item.Mac, item.Host, T(Kind(subnet, item)), item.Port, item.Description, .. fields.Select(f => extra.GetValueOrDefault(f.Name, ""))];
+            Cells = AddressProperties.Cells(item, T(Kind(subnet, item)), fields);
             int color = item.Address == subnet.Router ? 6 : !subnet.Net.Contains(item.Address) ? item.Address == subnet.Net.Start ? 4 : 5 : (int)item.Status;
             Tint = StateBrushes[color];
             OnPropertyChanged(nameof(Tint));
@@ -47,7 +46,6 @@ public partial class MainWindow
         try { vm.Data.SaveView(); }
         catch (Exception ex) { Error(this, ex); }
     }
-    static readonly string[] standardColumns = ["IP", "Mac", "Host", "Status", "Port", "Description"];
     Action? fitCurrentColumns;
     Action<long>? refreshTable;
 
@@ -56,7 +54,7 @@ public partial class MainWindow
         var fields = vm.Data.Parameters();
         var widths = vm.Data.View.Widths;
         var pinned = vm.Data.View.Pinned;
-        string[] titles = [T("IP"), T("Mac"), T("Host"), T("Status"), T("Port"), T("Description"), .. fields.Select(f => f.Name)];
+        var titles = AddressProperties.Titles(fields);
         var table = new DataGrid
         {
             AutoGenerateColumns = false,
@@ -71,7 +69,7 @@ public partial class MainWindow
             VerticalGridLinesBrush = Line
         };
         StyleSelection(table);
-        string[] keys = [.. standardColumns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
+        string[] keys = [.. AddressProperties.Columns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields, Indicator(subnet, e)); return r; }).ToList();
         // Measure once per page, including rows outside the virtualized viewport.
@@ -199,13 +197,14 @@ public partial class MainWindow
             if (e.Row.DataContext is not AddressRow r) return;
             if (e.Row.Tag == null) { e.Row.Bind(BackgroundProperty, new Binding(nameof(AddressRow.Tint))); e.Row.Tag = true; }
             var menu = new ContextMenu();
-            foreach (var key in new[] { "Copy", "Edit", "Release", "Batch" })
+            foreach (var key in new[] { "Copy", "CopyProperties", "Edit", "Release", "Batch" })
             {
                 var action = new MenuItem { Header = T(key) };
                 action.Click += (_, _) =>
                 {
                     if (key == "Batch") Release();
-                    else if (key == "Copy") Copy(r.Item);
+                    else if (key == "Copy") Copy(r.Item.IP);
+                    else if (key == "CopyProperties") CopyProperties(subnet, r.Item);
                     else if (key == "Edit") Inspect(subnet, r.Item, true);
                     else if (CanRelease(r)) SaveAddress(subnet, new(r.Item.Address));
                 };

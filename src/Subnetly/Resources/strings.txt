@@ -52,6 +52,7 @@ Grid|Matrix|矩阵|矩陣|矩陣
 Table|Table|表格|表格|表格
 Search|IP or keyword|IP 或关键词|IP 或關鍵字|IP 或關鍵字
 Copy|Copy IP|复制 IP|複製 IP|複製 IP
+CopyProperties|Copy properties|复制属性|複製屬性|複製屬性
 Release|Release|释放|釋放|釋放
 Empty|Add a subnet to start|添加子网以开始|新增子網以開始|新增子網路以開始
 None|No matches on this page|本页无匹配地址|本頁沒有相符位址|本頁沒有相符位址
