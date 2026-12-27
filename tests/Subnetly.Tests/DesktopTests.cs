@@ -586,7 +586,10 @@ public class DesktopTests
             using var vm = new Workspace(db);
             var window = new MainWindow(vm);
             window.Show();
-            Assert.Equal("ui.subnetly", window.Title);
+            Assert.Equal($"[{Texts.T("AutoSave")}] ui.subnetly", window.Title);
+            var bar = Assert.Single(window.GetVisualDescendants().OfType<AddressStatusBar>());
+            Assert.DoesNotContain(bar.GetVisualDescendants().OfType<TextBlock>(),
+                t => t.Text?.Contains(Texts.T("AutoSave")) == true || t.Text?.Contains("ui.subnetly") == true);
             IEnumerable<T> Controls<T>() => window.GetLogicalDescendants().OfType<T>();
             void Click(string key) => Controls<Button>().Single(b => Equals(b.Content, Texts.T(key)))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

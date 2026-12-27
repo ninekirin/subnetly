@@ -14,7 +14,6 @@ public partial class MainWindow : Window
     ContentControl center = new();
     ContentControl inspector = new();
     TextBlock footer = Label("");
-    TextBlock autoSaveStatus = Label("");
     ContentControl statusBar = new();
     TextBox? search;
     static readonly IBrush BrandBlue = Brush.Parse("#4165DC");
@@ -167,7 +166,7 @@ public partial class MainWindow : Window
         inspector.PropertyChanged += (_, e) => { if (e.Property == ContentControl.ContentProperty) UpdateTitle(); };
         UpdateTitle();
         var root = new DockPanel();
-        statusBar = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new(18, 7) };
+        statusBar = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new(18, 7), IsVisible = vm.Current != null };
 
         var side = new DockPanel { Width = 236, Margin = new(14) };
         var logo = new PathIcon { Data = Geometry.Parse("M0,0 H9 V9 H0 Z M12,0 H21 V9 H12 Z M0,12 H9 V21 H0 Z M12,12 H18 V18 H12 Z"), Foreground = BrandBlue, Width = 23, Height = 23 };
@@ -203,9 +202,9 @@ public partial class MainWindow : Window
         Attach(root, statusBar, Dock.Bottom);
         root.Children.Add(center);
         Content = root;
+        footer.Text = "";
         if (!vm.IsOpen || vm.Current == null)
         {
-            statusBar.Content = CreateAutoSaveStatus();
             var message = Label(T(vm.IsOpen ? "Empty" : "NoFile"), vm.IsOpen ? 20 : 18, true);
             message.TextAlignment = TextAlignment.Center;
             var actions = vm.IsOpen ? Row(Btn("Add", () => SubnetForm(null), true)) :

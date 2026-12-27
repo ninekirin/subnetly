@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -36,59 +35,23 @@ public partial class DocumentSaveTests
     }
 
     [AvaloniaFact]
-    public void AutoSaveStatusTracksEmptyFilesSaveAsAndClose()
+    public void AutoSaveAppearsOnlyInTitleAndTracksSaveAsAndClose()
     {
         using var vm = new Workspace(new Store(FileName, true));
         var window = new MainWindow(vm);
         window.Show();
         try
         {
-            TextBlock? Status() => window.GetVisualDescendants().OfType<TextBlock>()
-                .SingleOrDefault(t => t.IsEffectivelyVisible && t.Text?.EndsWith(".subnetly") == true);
-            Assert.Equal(string.Format(T("AutoSaveStatus"), "original.subnetly"), Status()?.Text);
+            Assert.Equal($"[{T("AutoSave")}] original.subnetly", window.Title);
             Choose(window, "AutoSave");
-            Assert.Null(Status());
+            Assert.Equal("original.subnetly", window.Title);
             Choose(window, "AutoSave");
-            Assert.Equal(string.Format(T("AutoSaveStatus"), "original.subnetly"), Status()?.Text);
+            Assert.Equal($"[{T("AutoSave")}] original.subnetly", window.Title);
             window.ChooseDocumentPath = () => Task.FromResult<string?>(CopyName);
             Choose(window, "SaveAs");
-            Assert.Equal(string.Format(T("AutoSaveStatus"), "saved.subnetly"), Status()?.Text);
-            Assert.Equal(CopyName, ToolTip.GetTip(Status()!));
-            Assert.Equal("saved.subnetly", window.Title);
+            Assert.Equal($"[{T("AutoSave")}] saved.subnetly", window.Title);
             Choose(window, "CloseFile");
-            Assert.Null(Status());
-        }
-        finally { window.Close(); }
-    }
-
-    [AvaloniaFact]
-    public void AutoSaveStatusFitsBesideUsageAndWrapsWithLongNames()
-    {
-        using var vm = new Workspace(new Store(FileName, true));
-        vm.Data.Save(Office with { Net = new Network("10.0.0.0/22") });
-        vm.Select(vm.Data.Subnets().Single());
-        var window = new MainWindow(vm) { Width = 1400 };
-        window.Show();
-        try
-        {
-            window.UpdateLayout();
-            var bar = Assert.Single(window.GetVisualDescendants().OfType<AddressStatusBar>());
-            var status = bar.GetVisualDescendants().OfType<TextBlock>()
-                .Single(t => t.Text == string.Format(T("AutoSaveStatus"), "original.subnetly"));
-            var next = bar.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, T("Next")));
-            Assert.Equal(34, bar.Bounds.Height);
-            Assert.True(status.TranslatePoint(new(status.Bounds.Width, 0), bar)!.Value.X < next.TranslatePoint(default, bar)!.Value.X);
-            var longName = Path.Combine(dir.FullName, new string('W', 120) + ".subnetly");
-            window.ChooseDocumentPath = () => Task.FromResult<string?>(longName);
-            Choose(window, "SaveAs");
-            window.Width = 860;
-            window.UpdateLayout();
-            Assert.Equal(longName, ToolTip.GetTip(status));
-            Assert.True(status.TranslatePoint(new(status.Bounds.Width, 0), bar)!.Value.X <= bar.Bounds.Width);
-            Assert.True(status.TranslatePoint(new(0, status.Bounds.Height), bar)!.Value.Y <= next.TranslatePoint(default, bar)!.Value.Y);
-            Choose(window, "AutoSave");
-            Assert.False(status.IsEffectivelyVisible);
-            Assert.True(bar.IsEffectivelyVisible);
+            Assert.Equal("Subnetly", window.Title);
         }
         finally { window.Close(); }
     }
@@ -116,7 +79,7 @@ public partial class DocumentSaveTests
         Choose(window, "AutoSave");
         Assert.True(vm.Options.AutoSave);
         Assert.True(Item(window, "AutoSave").IsChecked);
-        Assert.Equal("saved.subnetly", window.Title);
+        Assert.Equal($"[{T("AutoSave")}] saved.subnetly", window.Title);
         Assert.False(vm.IsDirty);
         using var saved = new Store(CopyName);
         Assert.Single(saved.Subnets());
