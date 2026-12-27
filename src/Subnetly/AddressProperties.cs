@@ -32,7 +32,7 @@ internal static partial class AddressProperties
         var keys = Titles(fields);
         keys[0] = T("PropertyIP");
         var values = Cells(entry, status, fields);
-        return string.Join(Environment.NewLine + Environment.NewLine, keys.Zip(values)
+        return string.Join(Environment.NewLine, keys.Zip(values)
             .Where(pair => !string.IsNullOrWhiteSpace(pair.Second))
             .Select(pair => string.Format(T("PropertyLine"), pair.First, pair.Second)));
     }

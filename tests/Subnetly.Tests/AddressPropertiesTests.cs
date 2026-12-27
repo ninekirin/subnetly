@@ -11,11 +11,11 @@ namespace Subnetly.Tests;
 public class AddressPropertiesTests
 {
     static string Lines(params (string Key, string Value)[] fields) =>
-        string.Join(Environment.NewLine + Environment.NewLine,
+        string.Join(Environment.NewLine,
             fields.Select(f => string.Format(T("PropertyLine"), f.Key, f.Value)));
 
     [Fact]
-    public void PropertyTextKeepsFieldOrderAndSkipsBlankValues()
+    public void IpDetailsKeepFieldOrderAndSkipEmptyFieldsWithoutBlankLines()
     {
         var entry = new Entry(Network.Parse("10.0.0.7"), State.Assigned, "=1+2", "00:11:22:33:44:55",
             "line 1\n\"two\"\t3", "GE7", Entry.Pack(new() { ["Bay"] = "B07", ["Zone"] = "West" }));
