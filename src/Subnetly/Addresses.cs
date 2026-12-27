@@ -21,13 +21,18 @@ public partial class MainWindow
 
     ScrollViewer? matrixScroll;
 
+    void UpdateUsage(Subnet s)
+    {
+        var used = vm.Data.Used(s);
+        footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}    {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
+    }
+
     void ShowAddresses()
     {
         var s = vm.Current!;
         var n = s.Net;
-        var used = vm.Data.Used(s);
         footer = Label("");
-        footer.Text = $"{T("Used")}  {used}/{n.Usable}    {(double)used / n.Usable:P1}      {T("Available")}  {n.Usable - used}";
+        UpdateUsage(s);
         var input = search = new TextBox { Width = 190, Watermark = T("Search"), Text = vm.Query };
         var filter = new ComboBox { ItemsSource = States.Prepend("All").Select(T).ToArray(), SelectedIndex = vm.Filter is State f ? (int)f + 1 : 0, Width = 125 };
         var legend = new WrapPanel();
@@ -93,6 +98,7 @@ public partial class MainWindow
         layout.Margin = new(18, 14, 18, 0);
         layout.Spacing = 10;
         refreshTable = null;
+        activeSelection = null;
         fitCurrentColumns = null;
         matrixScroll = null;
         var panel = new DockPanel();
@@ -124,7 +130,7 @@ public partial class MainWindow
             next.IsEnabled = vm.Page + 1 < pages;
             if (vm.Table)
             {
-                area.Content = BuildTable(s, columnFilters);
+                area.Content = BuildTable(s, columnFilters, pages);
                 return;
             }
             var grid = new Grid { ColumnDefinitions = new(string.Join(',', Enumerable.Repeat("*", 16))) };
@@ -262,10 +268,7 @@ public partial class MainWindow
             var editorOffset = editorScroll?.Offset ?? default;
             if (vm.Table && refreshTable != null)
             {
-                if (vm.Compact && !vm.Visible().Any(row => row.Address == e.Address)) ShowAddresses();
-                else refreshTable(e.Address);
-                var used = vm.Data.Used(s);
-                footer.Text = $"{T("Used")}  {used}/{s.Net.Usable}    {(double)used / s.Net.Usable:P1}      {T("Available")}  {s.Net.Usable - used}";
+                refreshTable();
             }
             else
             {

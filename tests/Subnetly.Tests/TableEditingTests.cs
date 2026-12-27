@@ -9,7 +9,7 @@ using Avalonia.Threading;
 
 namespace Subnetly.Tests;
 
-public class TableEditingTests
+public partial class TableEditingTests
 {
     sealed class Sheet : IDisposable
     {

@@ -17,9 +17,11 @@ internal static partial class AddressProperties
     }
 
     // Keep embedded tabs and line breaks in one spreadsheet cell and treat formulas as text.
+    internal static bool NeedsPrefix(string value) => value.TrimStart() is ['=' or '+' or '-' or '@', ..];
+
     static string Cell(string value)
     {
-        if (value.TrimStart() is ['=' or '+' or '-' or '@', ..]) value = "'" + value;
+        if (NeedsPrefix(value)) value = "'" + value;
         return value.IndexOfAny(['\t', '\r', '\n', '"']) < 0 ? value : "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 

@@ -45,9 +45,9 @@ public partial class MainWindow
         catch (Exception ex) { Error(this, ex); }
     }
     Action? fitCurrentColumns;
-    Action<long>? refreshTable;
+    Action? refreshTable;
 
-    Control BuildTable(Subnet subnet, ContentControl columnFilters)
+    Control BuildTable(Subnet subnet, ContentControl columnFilters, long pages)
     {
         var fields = vm.Data.Parameters();
         var widths = vm.Data.View.Widths;
@@ -68,7 +68,7 @@ public partial class MainWindow
             VerticalGridLinesBrush = Line
         };
         StyleSelection(table);
-        var selection = new TableSelection(table, titles);
+        var selection = activeSelection = new TableSelection(table, titles);
         string[] keys = [.. AddressProperties.Columns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields, Indicator(subnet, e)); return r; }).ToList();
@@ -218,8 +218,9 @@ public partial class MainWindow
             DataGridColumn? ContextColumn() => contextColumn ?? table.CurrentColumn;
             var menu = new ContextMenu();
             menu.Closed += (_, _) => contextColumn = null;
-            foreach (var key in new[] { "CopyCells", "CopyHeaders", "Copy", "CopyProperties", "EditCell", "Edit", "Release", "Batch" })
+            foreach (var key in new[] { "CopyCells", "CopyHeaders", "PasteTable", "-", "Copy", "CopyProperties", "-", "EditCell", "Edit", "Release", "Batch" })
             {
+                if (key == "-") { menu.Items.Add(new Separator()); continue; }
                 var action = new MenuItem { Header = T(key), InputGesture = Shortcuts.GetValueOrDefault(key) };
                 if (key == "EditCell")
                 {
@@ -228,6 +229,7 @@ public partial class MainWindow
                 action.Click += (_, _) =>
                 {
                     if (key == "Batch") Release();
+                    else if (key == "PasteTable") _ = PasteTable(true);
                     else if (key == "CopyCells" || key == "CopyHeaders") CopySelection(key == "CopyHeaders");
                     else if (key == "Copy") Copy(r.Item.IP);
                     else if (key == "CopyProperties") CopyProperties(subnet, r.Item);
@@ -239,13 +241,24 @@ public partial class MainWindow
             }
             e.Row.ContextMenu = menu;
         };
-        refreshTable = address =>
+        refreshTable = () =>
         {
-            var row = rows.FirstOrDefault(r => r.Item.Address == address);
-            if (row == null) return;
-            var item = vm.Visible().FirstOrDefault(e => e.Address == address);
-            if (item == null) rows.Remove(row); else row.Update(subnet, item, fields, Indicator(subnet, item));
-            if (item == null || !Match(row)) Filter();
+            if (vm.Compact && pages != vm.Pages)
+            {
+                ShowAddresses();
+                return;
+            }
+            // Keep the viewport and cell selection when editing does not change the visible IPs.
+            var previous = rows.ToDictionary(r => r.Item.Address);
+            rows.Clear();
+            foreach (var item in vm.Visible())
+            {
+                var row = previous.GetValueOrDefault(item.Address) ?? new AddressRow();
+                if (row.Item != item) row.Update(subnet, item, fields, Indicator(subnet, item));
+                rows.Add(row);
+            }
+            if (!table.ItemsSource.Cast<AddressRow>().SequenceEqual(rows.Where(Match))) Filter();
+            UpdateUsage(subnet);
             measured = null;
             FitColumns();
             UpdateSelection();

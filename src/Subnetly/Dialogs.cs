@@ -23,7 +23,7 @@ public partial class MainWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new ScrollViewer { Content = new Border { Padding = new Thickness(22), Child = body } }
         };
-        w.KeyDown += (_, e) => { if (e.Key == Key.Escape) w.Close(); };
+        CloseOnEscape(w);
         return w;
     }
 

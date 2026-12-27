@@ -14,6 +14,7 @@ public partial class MainWindow
 {
     static readonly Dictionary<string, KeyGesture> Shortcuts = new()
     {
+        ["PasteTable"] = new(Key.V, Mod),
         ["CopyCells"] = new(Key.C, Mod),
         ["CopyHeaders"] = new(Key.C, Mod | KeyModifiers.Shift),
         ["EditCell"] = new(Key.F2),
@@ -38,7 +39,7 @@ public partial class MainWindow
         ["Settings"] = new(Key.OemComma, Mod)
     };
     static readonly string[] FileKeys = ["New", "Open", "Recent", "SaveAs", "CloseFile", "-", "Reveal", "DefaultApp", "-", "ReadExcel", "Excel", "-", "Import", "Export"];
-    static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "Save", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
+    static readonly string[] EditKeys = ["Undo", "Redo", "-", "Add", "Save", "PasteTable", "-", "Search", "GlobalFind", "-", "Grid", "Table", "ResetWidths"];
     static readonly string[] ToolKeys = ["Calc", "LookupVendor", "Discover", "NatTester", "-", "Fields", "Settings", "-", "CheckUpdates", "About"];
     Action? saveEditor;
 
@@ -52,6 +53,11 @@ public partial class MainWindow
         return $"{T(key)}   {(mac ? shift + mod : mod + shift)}{letter}";
     }
 
+    static void CloseOnEscape(Window window)
+    {
+        window.KeyDown += (_, e) => { if (e.Key == Key.Escape) window.Close(); };
+    }
+
     void AttachTableKeys(DataGrid table, Action<DataGridColumn, AddressRow> editCell, TableSelection selection, Action<bool> copy)
     {
         table.AddHandler(KeyDownEvent, (_, e) =>
@@ -63,6 +69,12 @@ public partial class MainWindow
                 return;
             }
             if (e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox)) return;
+            if (Shortcuts["PasteTable"].Matches(e))
+            {
+                e.Handled = true;
+                _ = PasteTable(true);
+                return;
+            }
             if (Shortcuts["CopyCells"].Matches(e) || Shortcuts["CopyHeaders"].Matches(e))
             {
                 e.Handled = true;
@@ -114,6 +126,7 @@ public partial class MainWindow
 
     bool Enabled(string key) => key switch
     {
+        "PasteTable" => vm.Table && vm.Current != null,
         "Recent" => vm.Options.RecentFiles is { Length: > 0 },
         "ResetWidths" => vm.IsOpen && vm.Data.View.Widths.Count > 0,
         "GlobalFind" or "SaveAs" or "Reveal" or "CloseFile" or "Fields" or "Discover" or "Add" => vm.IsOpen,
@@ -136,6 +149,10 @@ public partial class MainWindow
                     if (key == "Undo") input.Undo(); else input.Redo();
                 }
                 else Step(key == "Redo");
+                break;
+            case "PasteTable":
+                if (FocusManager?.GetFocusedElement() is TextBox inputBox) inputBox.Paste();
+                else _ = PasteTable(true);
                 break;
             case "DefaultApp": DefaultApp(); break;
             case "CloseFile": vm.CloseFile(); Build(); break;

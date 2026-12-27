@@ -151,6 +151,7 @@ public partial class MainWindow : Window
         SetMenus();
         Content = null;
         matrixScroll = null;
+        activeSelection = null;
         fitCurrentColumns = null;
         inspector = new(); center = new(); footer = Label("");
         search = null;
