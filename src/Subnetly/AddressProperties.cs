@@ -23,9 +23,10 @@ internal static partial class AddressProperties
         return value.IndexOfAny(['\t', '\r', '\n', '"']) < 0 ? value : "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
+    internal static string Row(IEnumerable<string> cells) => string.Join('\t', cells.Select(Cell));
+
     internal static string ClipboardText(Entry entry, string status, IReadOnlyList<Parameter> fields)
     {
-        static string Row(string[] cells) => string.Join('\t', cells.Select(Cell));
         return Row(Titles(fields)) + Environment.NewLine + Row(Cells(entry, status, fields));
     }
 }

@@ -15,6 +15,13 @@ public partial class MainWindow
         public Entry Item { get; private set; } = null!;
         public string? VendorHint => Item.Mac.Length == 0 ? null : $"{Item.Mac}\n{T("Vendor")}  {MacVendor.Lookup(Item.Mac)}";
         public string[] Cells { get; private set; } = [];
+        public IBrush?[] Highlights { get; private set; } = [];
+        internal void Highlight(int[] indices)
+        {
+            Array.Fill(Highlights, Brushes.Transparent);
+            foreach (int index in indices) Highlights[index] = Selection;
+            OnPropertyChanged(nameof(Highlights));
+        }
         public IBrush Tint { get; private set; } = Brushes.Transparent;
         public Signal? Indicator { get; private set; }
         internal void Update(Subnet subnet, Entry item, List<Parameter> fields, Signal? indicator)
@@ -23,6 +30,7 @@ public partial class MainWindow
             Indicator = indicator;
             OnPropertyChanged(nameof(Indicator));
             Cells = AddressProperties.Cells(item, T(Kind(subnet, item)), fields);
+            if (Highlights.Length != Cells.Length) Highlights = Enumerable.Repeat<IBrush?>(Brushes.Transparent, Cells.Length).ToArray();
             int color = item.Address == subnet.Router ? 6 : !subnet.Net.Contains(item.Address) ? item.Address == subnet.Net.Start ? 4 : 5 : (int)item.Status;
             Tint = StateBrushes[color];
             OnPropertyChanged(nameof(Tint));
@@ -50,6 +58,7 @@ public partial class MainWindow
             AutoGenerateColumns = false,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             IsReadOnly = false,
+            ClipboardCopyMode = DataGridClipboardCopyMode.None,
             CanUserResizeColumns = true,
             CanUserReorderColumns = false,
             SelectionMode = DataGridSelectionMode.Extended,
@@ -59,6 +68,7 @@ public partial class MainWindow
             VerticalGridLinesBrush = Line
         };
         StyleSelection(table);
+        var selection = new TableSelection(table, titles);
         string[] keys = [.. AddressProperties.Columns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
         var rows = vm.Visible().Select(e => { var r = new AddressRow(); r.Update(subnet, e, fields, Indicator(subnet, e)); return r; }).ToList();
@@ -112,6 +122,7 @@ public partial class MainWindow
             };
             pin.Click += (_, _) =>
             {
+                selection.Reset();
                 if (!pinned.Remove(key)) pinned.Add(key);
                 SaveViewPreferences();
                 table.FrozenColumnCount = 0;
@@ -147,7 +158,11 @@ public partial class MainWindow
         var column = new ComboBox { ItemsSource = titles, SelectedIndex = 2, Width = 135 };
         var query = new TextBox { Watermark = T("Column"), Width = 132 };
         bool Match(AddressRow r) => column.SelectedIndex < 0 || r.Cells[column.SelectedIndex].Contains(Value(query), StringComparison.OrdinalIgnoreCase);
-        void Filter() => table.ItemsSource = rows.Where(Match).ToList();
+        void Filter()
+        {
+            selection.Reset();
+            table.ItemsSource = rows.Where(Match).ToList();
+        }
         column.SelectionChanged += (_, _) => Filter();
         query.TextChanged += (_, _) => Filter();
         Filter();
@@ -173,6 +188,11 @@ public partial class MainWindow
         var error = Label("");
         error.IsVisible = false;
         var editCell = EnableCellEditing(table, subnet, fields, error);
+        void CopySelection(bool headers)
+        {
+            if (selection.CopyText(headers) is { } text) Copy(text);
+        }
+        AttachTableKeys(table, editCell, selection, CopySelection);
         DataGridColumn? contextColumn = null;
         table.AddHandler(PointerPressedEvent, (_, e) =>
         {
@@ -198,17 +218,17 @@ public partial class MainWindow
             DataGridColumn? ContextColumn() => contextColumn ?? table.CurrentColumn;
             var menu = new ContextMenu();
             menu.Closed += (_, _) => contextColumn = null;
-            foreach (var key in new[] { "Copy", "CopyProperties", "EditCell", "Edit", "Release", "Batch" })
+            foreach (var key in new[] { "CopyCells", "CopyHeaders", "Copy", "CopyProperties", "EditCell", "Edit", "Release", "Batch" })
             {
-                var action = new MenuItem { Header = T(key) };
+                var action = new MenuItem { Header = T(key), InputGesture = Shortcuts.GetValueOrDefault(key) };
                 if (key == "EditCell")
                 {
-                    action.InputGesture = Shortcuts[key];
                     menu.Opening += (_, _) => action.IsEnabled = ContextColumn()?.IsReadOnly == false && subnet.Net.Contains(r.Item.Address);
                 }
                 action.Click += (_, _) =>
                 {
                     if (key == "Batch") Release();
+                    else if (key == "CopyCells" || key == "CopyHeaders") CopySelection(key == "CopyHeaders");
                     else if (key == "Copy") Copy(r.Item.IP);
                     else if (key == "CopyProperties") CopyProperties(subnet, r.Item);
                     else if (key == "EditCell") { if (ContextColumn() is { } target) editCell(target, r); }

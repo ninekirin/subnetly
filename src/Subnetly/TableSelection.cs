@@ -1,0 +1,152 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+
+namespace Subnetly;
+
+public partial class MainWindow
+{
+    // Keep the cell rectangle independent of DataGrid's multi-row selection for release.
+    sealed class TableSelection
+    {
+        readonly DataGrid table;
+        readonly string[] titles;
+        readonly record struct Cell(AddressRow Row, AddressColumn Column);
+        Cell? anchor, end;
+        bool dragging;
+        Point start;
+        AddressRow[] marked = [];
+        AddressColumn[] columns = [];
+
+        AddressRow[] Rows => table.ItemsSource.Cast<AddressRow>().ToArray();
+        AddressColumn[] Columns => table.Columns.Cast<AddressColumn>().OrderBy(c => c.DisplayIndex).ToArray();
+
+        public TableSelection(DataGrid table, string[] titles)
+        {
+            this.table = table;
+            this.titles = titles;
+            table.AddHandler(PointerPressedEvent, Press, RoutingStrategies.Tunnel);
+            table.AddHandler(PointerMovedEvent, Move, RoutingStrategies.Tunnel, true);
+            table.AddHandler(PointerReleasedEvent, (_, e) =>
+            {
+                dragging = false;
+                if (e.Pointer.Captured == table && marked.Length > 0) e.Pointer.Capture(null);
+            }, RoutingStrategies.Tunnel, true);
+        }
+
+        public void Reset()
+        {
+            foreach (var row in marked) row.Highlight([]);
+            marked = [];
+            columns = [];
+            anchor = end = null;
+            dragging = false;
+        }
+
+        void Press(object? sender, PointerPressedEventArgs e)
+        {
+            var source = e.Source as Visual;
+            if (source?.GetSelfAndVisualAncestors().Any(v => v is TextBox or ComboBox) == true ||
+                source?.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
+                HitColumn(table, source) is not AddressColumn column) return;
+
+            var target = new Cell(row, column);
+            if (e.GetCurrentPoint(table).Properties.IsRightButtonPressed)
+            {
+                if (marked.Contains(row) && columns.Contains(column)) return;
+                Reset();
+                anchor = target;
+                return;
+            }
+            if (!e.GetCurrentPoint(table).Properties.IsLeftButtonPressed) return;
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && anchor != null)
+            {
+                Extend(target);
+                e.Handled = true;
+                return;
+            }
+            Reset();
+            if (e.KeyModifiers.HasFlag(Mod)) return;
+            anchor = target;
+            start = e.GetPosition(table);
+            dragging = true;
+        }
+
+        void Move(object? sender, PointerEventArgs e)
+        {
+            if (!dragging || anchor == null || !e.GetCurrentPoint(table).Properties.IsLeftButtonPressed) return;
+            var point = e.GetPosition(table);
+            if (Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) < 4) return;
+            if (table.InputHitTest(point) is not Visual source ||
+                source.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
+                HitColumn(table, source) is not AddressColumn column) return;
+            var target = new Cell(row, column);
+            if (target == (end ?? anchor)) return;
+            Extend(target);
+            e.Pointer.Capture(table);
+            e.Handled = true;
+        }
+
+        void Extend(Cell target)
+        {
+            if (anchor is not { } first) return;
+            var rows = Rows;
+            int x = first.Column.DisplayIndex, y = Array.IndexOf(rows, first.Row);
+            int u = target.Column.DisplayIndex, v = Array.IndexOf(rows, target.Row);
+            if (y < 0 || v < 0) { Reset(); return; }
+            end = target;
+            var next = rows[Math.Min(y, v)..(Math.Max(y, v) + 1)];
+            columns = Columns[Math.Min(x, u)..(Math.Max(x, u) + 1)];
+            foreach (var previous in marked.Except(next)) previous.Highlight([]);
+            marked = next;
+            var indexes = columns.Select(c => c.Index).ToArray();
+            foreach (var row in marked) row.Highlight(indexes);
+        }
+
+        public void Navigate(KeyEventArgs e)
+        {
+            if (e.KeyModifiers != KeyModifiers.Shift)
+            {
+                Reset();
+                return;
+            }
+            if (table.SelectedItem is not AddressRow row || table.CurrentColumn is not AddressColumn column) return;
+            anchor ??= new Cell(row, column);
+            var current = end ?? anchor.Value;
+            var rows = Rows;
+            int y = Array.IndexOf(rows, current.Row) + (e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0);
+            int x = current.Column.DisplayIndex + (e.Key == Key.Left ? -1 : e.Key == Key.Right ? 1 : 0);
+            e.Handled = true;
+            if (x < 0 || x >= table.Columns.Count || y < 0 || y >= rows.Length) return;
+            var next = new Cell(rows[y], Columns[x]);
+            Extend(next);
+            table.ScrollIntoView(next.Row, next.Column);
+        }
+
+        public (AddressRow[] Rows, int[] Columns) Range(bool extend)
+        {
+            var rows = Rows;
+            var cols = Columns;
+            if (marked.Length > 0)
+                return (marked, columns.Select(c => c.Index).ToArray());
+            if (anchor == null && table.SelectedItems.Count > 1)
+                return (rows.Where(r => table.SelectedItems.Contains(r)).ToArray(), cols.Select(c => c.Index).ToArray());
+            var row = anchor?.Row ?? table.SelectedItem as AddressRow;
+            var col = anchor?.Column ?? table.CurrentColumn as AddressColumn;
+            if (extend)
+                return (rows.SkipWhile(r => r != row).ToArray(), cols.Skip(col?.DisplayIndex ?? 0).Select(c => c.Index).ToArray());
+            return row == null || col == null ? ([], []) : ([row], [col.Index]);
+        }
+
+        public string? CopyText(bool headers)
+        {
+            var (rows, cols) = Range(false);
+            if (rows.Length == 0) return null;
+            string Line(string[] values) => AddressProperties.Row(cols.Select(i => values[i]));
+            var lines = rows.Select(r => Line(r.Cells));
+            return string.Join(Environment.NewLine, headers ? lines.Prepend(Line(titles)) : lines);
+        }
+    }
+}

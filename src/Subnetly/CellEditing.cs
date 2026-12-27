@@ -19,6 +19,7 @@ public partial class MainWindow
 
         protected override Control GenerateElement(DataGridCell cell, object dataItem)
         {
+            cell.Bind(BackgroundProperty, new Binding($"Highlights[{index}]") { Mode = BindingMode.OneWay });
             var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new(12, 0) };
             text.Bind(TextBlock.TextProperty, new Binding($"Cells[{index}]"));
             if (index == 1) text.Bind(ToolTip.TipProperty, new Binding(nameof(AddressRow.VendorHint)));
@@ -107,7 +108,6 @@ public partial class MainWindow
                 SaveAddress(subnet, item);
             }
         };
-        AttachTableKeys(table, EditCell);
         return EditCell;
     }
 }

@@ -14,6 +14,8 @@ public partial class MainWindow
 {
     static readonly Dictionary<string, KeyGesture> Shortcuts = new()
     {
+        ["CopyCells"] = new(Key.C, Mod),
+        ["CopyHeaders"] = new(Key.C, Mod | KeyModifiers.Shift),
         ["EditCell"] = new(Key.F2),
         ["New"] = new(Key.N, Mod | KeyModifiers.Shift),
         ["CloseFile"] = new(Key.W, Mod),
@@ -50,7 +52,7 @@ public partial class MainWindow
         return $"{T(key)}   {(mac ? shift + mod : mod + shift)}{letter}";
     }
 
-    void AttachTableKeys(DataGrid table, Action<DataGridColumn, AddressRow> editCell)
+    void AttachTableKeys(DataGrid table, Action<DataGridColumn, AddressRow> editCell, TableSelection selection, Action<bool> copy)
     {
         table.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -60,7 +62,16 @@ public partial class MainWindow
                 table.CommitEdit();
                 return;
             }
-            if (e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox) || table.SelectedItem is not AddressRow row ||
+            if (e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox)) return;
+            if (Shortcuts["CopyCells"].Matches(e) || Shortcuts["CopyHeaders"].Matches(e))
+            {
+                e.Handled = true;
+                copy(Shortcuts["CopyHeaders"].Matches(e));
+                return;
+            }
+            if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End or Key.PageDown or Key.PageUp or Key.Tab)
+                selection.Navigate(e);
+            if (table.SelectedItem is not AddressRow row ||
                 table.CurrentColumn == null || table.SelectedItems.Count != 1) return;
             if (Shortcuts["EditCell"].Matches(e) || e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
             {
@@ -96,7 +107,7 @@ public partial class MainWindow
         if (e.Key == Key.F2) return;
         var key = Shortcuts.FirstOrDefault(p => p.Value.Matches(e)).Key;
         if (key == null && !OperatingSystem.IsMacOS() && e.KeyModifiers == Mod && e.Key == Key.Y) key = "Redo";
-        if (key == null || !Enabled(key)) return;
+        if (key == null || key is "CopyCells" or "CopyHeaders" || !Enabled(key)) return;
         e.Handled = true;
         InvokeCommand(key);
     }

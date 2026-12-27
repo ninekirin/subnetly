@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
 
@@ -56,6 +57,52 @@ public class TableEditingTests
             Db.Dispose();
             dir.Delete(true);
         }
+    }
+
+    static readonly RawInputModifiers Modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    [AvaloniaFact]
+    public async Task DragCopiesOnlyRectangularCellsWithOptionalHeaders()
+    {
+        using var sheet = new Sheet();
+        var start = sheet.At(3, 4);
+        var end = sheet.At(2, 2);
+        sheet.Window.MouseDown(start, MouseButton.Left);
+        sheet.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        sheet.Window.MouseUp(end, MouseButton.Left);
+        Sheet.Flush();
+        sheet.Press(PhysicalKey.C, Modifier);
+        var text = $"EV-02\t{Texts.T("Assigned")}\tGE2{Environment.NewLine}\t{Texts.T("Available")}\t";
+        var clipboard = sheet.Window.Clipboard!;
+        Assert.Equal(text, await clipboard.TryGetTextAsync());
+        var row = sheet.Table.ItemsSource.Cast<MainWindow.AddressRow>().ElementAt(2);
+        Assert.NotNull(row.Highlights[3]);
+        Assert.Equal(Avalonia.Media.Brushes.Transparent, row.Highlights[1]);
+        sheet.Press(PhysicalKey.C, Modifier | RawInputModifiers.Shift);
+        Assert.Equal($"{Texts.T("Host")}\t{Texts.T("Status")}\t{Texts.T("Port")}{Environment.NewLine}{text}", await clipboard.TryGetTextAsync());
+        sheet.Click(2, 2);
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal("EV-02", await clipboard.TryGetTextAsync());
+        sheet.Press(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal($"EV-02\t{Texts.T("Assigned")}", await clipboard.TryGetTextAsync());
+    }
+
+    [AvaloniaFact]
+    public async Task ShiftClickUsesDisplayedColumnsAndFilteredRows()
+    {
+        using var sheet = new Sheet();
+        var table = sheet.Table;
+        var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
+        table.ItemsSource = new[] { rows[2], rows[5] };
+        table.Columns[2].DisplayIndex = 1;
+        Sheet.Flush();
+        sheet.Click(2, 0);
+        var target = sheet.At(5, 2);
+        sheet.Window.MouseDown(target, MouseButton.Left, RawInputModifiers.Shift);
+        sheet.Window.MouseUp(target, MouseButton.Left, RawInputModifiers.Shift);
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal($"10.0.0.2\tEV-02{Environment.NewLine}10.0.0.5\t", await sheet.Window.Clipboard!.TryGetTextAsync());
     }
 
     [AvaloniaFact]
