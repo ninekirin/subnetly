@@ -69,7 +69,7 @@ public partial class MainWindow
             HorizontalGridLinesBrush = Line,
             VerticalGridLinesBrush = Line
         };
-        StyleSelection(table);
+        StyleSelection(table, cellsOnly: true);
         var selection = activeSelection = new TableSelection(table, titles);
         string[] keys = [.. AddressProperties.Columns.Select(k => "standard:" + k), .. fields.Select(f => "custom:" + f.Name)];
         var columnsByKey = new Dictionary<string, DataGridColumn>();
@@ -195,24 +195,37 @@ public partial class MainWindow
             if (selection.CopyText(headers) is { } text) Copy(text);
         }
         AttachTableKeys(table, editCell, selection, CopySelection);
+        object? doubleTap = null;
         DataGridColumn? contextColumn = null;
         table.AddHandler(PointerPressedEvent, (_, e) =>
         {
+            doubleTap = null;
             if (e.GetCurrentPoint(table).Properties.IsRightButtonPressed)
                 contextColumn = HitColumn(table, e.Source as Visual);
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         void Activate(object? source, bool open)
         {
-            if (!open && inspector.Content == null) return;
+            if (selection.HasRange || !open && inspector.Content == null) return;
             if (source is not Control c || c.FindAncestorOfType<DataGridRow>()?.DataContext is not AddressRow row ||
                 table.SelectedItems.Count > 1) return;
             if (inspector.Content == null || editingAddress != row.Item.Address)
                 Inspect(subnet, row.Item, false);
             if (table.CurrentColumn is { } column && indices.TryGetValue(column, out int index))
-                FocusField(index);
+                FocusField(index, selection);
         }
         table.Tapped += (_, e) => Activate(e.Source, false);
-        table.DoubleTapped += (_, e) => Activate(e.Source, true);
+        // DoubleTapped can arrive on the second press. Wait for release so a drag
+        // cannot open the inspector and move columns under the pointer.
+        table.DoubleTapped += (_, e) =>
+        {
+            if (selection.IsPressed) doubleTap = e.Source;
+            else Activate(e.Source, true);
+        };
+        table.AddHandler(PointerReleasedEvent, (_, _) =>
+        {
+            if (doubleTap != null) Activate(doubleTap, true);
+            doubleTap = null;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         table.LoadingRow += (_, e) =>
         {
             if (e.Row.DataContext is not AddressRow r) return;

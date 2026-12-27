@@ -8,7 +8,7 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    // Keep the cell rectangle independent of DataGrid's multi-row selection for release.
+    // Paint and copy the same cells. DataGrid still tracks whole rows for batch release.
     sealed class TableSelection
     {
         readonly DataGrid table;
@@ -20,6 +20,9 @@ public partial class MainWindow
         AddressRow[] marked = [];
         AddressColumn[] columns = [];
 
+        public bool IsPressed => dragPointer != null;
+        public bool HasRange => marked.Length > 0;
+
         AddressRow[] Rows => table.ItemsSource.Cast<AddressRow>().ToArray();
         AddressColumn[] Columns => table.Columns.Cast<AddressColumn>().OrderBy(c => c.DisplayIndex).ToArray();
 
@@ -27,6 +30,13 @@ public partial class MainWindow
         {
             this.table = table;
             this.titles = titles;
+            table.SelectionChanged += (_, _) =>
+            {
+                if (anchor != null) return;
+                var selected = table.SelectedItems.Cast<AddressRow>().ToHashSet();
+                if (selected.Count > 1) Mark(Rows.Where(selected.Contains).ToArray(), Columns);
+                else if (marked.Length > 0) Reset();
+            };
             table.AddHandler(PointerPressedEvent, Press, RoutingStrategies.Tunnel);
             table.AddHandler(PointerMovedEvent, (_, e) => Move(e), RoutingStrategies.Tunnel, true);
             table.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -40,6 +50,13 @@ public partial class MainWindow
             {
                 if (e.Pointer == dragPointer && e.Pointer.Captured != table) dragPointer = null;
             };
+        }
+
+        public void SelectAll()
+        {
+            Reset();
+            table.SelectAll();
+            Mark(Rows, Columns);
         }
 
         public void Reset()
@@ -92,6 +109,7 @@ public partial class MainWindow
             var target = new Cell(row, column);
             if (target == (end ?? anchor)) return;
             Extend(target);
+            if (!table.IsKeyboardFocusWithin) table.Focus();
             e.Pointer.Capture(table);
             e.Handled = true;
         }
@@ -104,8 +122,11 @@ public partial class MainWindow
             int u = target.Column.DisplayIndex, v = Array.IndexOf(rows, target.Row);
             if (y < 0 || v < 0) { Reset(); return; }
             end = target;
-            var next = rows[Math.Min(y, v)..(Math.Max(y, v) + 1)];
-            var nextColumns = Columns[Math.Min(x, u)..(Math.Max(x, u) + 1)];
+            Mark(rows[Math.Min(y, v)..(Math.Max(y, v) + 1)], Columns[Math.Min(x, u)..(Math.Max(x, u) + 1)]);
+        }
+
+        void Mark(AddressRow[] next, AddressColumn[] nextColumns)
+        {
             foreach (var previous in marked.Except(next)) previous.Highlight([]);
             var indexes = nextColumns.Select(c => c.Index).ToArray();
             var changed = columns.SequenceEqual(nextColumns) ? next.Except(marked) : next;
@@ -140,8 +161,6 @@ public partial class MainWindow
             var cols = Columns;
             if (marked.Length > 0)
                 return (marked, columns.Select(c => c.Index).ToArray());
-            if (anchor == null && table.SelectedItems.Count > 1)
-                return (rows.Where(r => table.SelectedItems.Contains(r)).ToArray(), cols.Select(c => c.Index).ToArray());
             var row = anchor?.Row ?? table.SelectedItem as AddressRow;
             var col = anchor?.Column ?? table.CurrentColumn as AddressColumn;
             if (extend)

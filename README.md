@@ -1,4 +1,4 @@
-# Subnetly 0.18.1
+# Subnetly 0.18.2
 
 [下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
@@ -61,7 +61,7 @@ macOS 上如有直连设备缺少 MAC，点击「复制 ARP 命令」，在终�
 
 ## 表格
 
-拖动框选单元格，或用 Shift 加单击或方向键扩选。⌘C 复制内容，⌘⇧C 带表头复制。Windows 和 Linux 使用 Ctrl。复制顺序跟随当前筛选结果和固定列顺序。
+拖动框选单元格，或用 Shift 加单击或方向键扩选。⌘A 全选当前页筛选后的所有行和列。⌘C 复制内容，⌘⇧C 带表头复制。Windows 和 Linux 使用 Ctrl。复制顺序跟随当前筛选结果和固定列顺序。
 
 在 Excel 中复制单元格，回到表格点击视图切换按钮旁的「粘贴表格」，也可以按 ⌘V / Ctrl+V 或选择「编辑 → 粘贴表格…」。在独立窗口核对预览，再点「应用」。首行可作为表头。有 IP 列时按当前子网内的 IP 匹配，可跨页。无 IP 列时按选区或起始单元格向下填入当前页可见行。空白格保留原值，网络地址和广播地址自动跳过。可勾选「跳过已占用地址」。整批粘贴可一次撤销。
 
@@ -143,10 +143,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.18.1/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.18.2/win-x64
 ```
 
-| 目标目录（artifacts/0.18.1/ 下） | 入口 |
+| 目标目录（artifacts/0.18.2/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |

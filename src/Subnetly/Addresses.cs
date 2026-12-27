@@ -287,13 +287,13 @@ public partial class MainWindow
     }
 
     readonly List<Control> editorFields = [];
-    void FocusField(int index)
+    void FocusField(int index, TableSelection? source = null)
     {
         if (index >= editorFields.Count) return;
         var field = editorFields[index];
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            if (inspector.Content == null || !editorFields.Contains(field)) return;
+            if (source?.HasRange == true || inspector.Content == null || !editorFields.Contains(field)) return;
             field.Focus();
             field.BringIntoView();
         }, Avalonia.Threading.DispatcherPriority.Input);

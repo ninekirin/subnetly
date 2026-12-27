@@ -29,11 +29,11 @@ public partial class MainWindow : Window
         Brush.Parse("#5636A9A0")  // gateway
     ];
 
-    static void StyleSelection(DataGrid grid)
+    static void StyleSelection(DataGrid grid, bool cellsOnly = false)
     {
         foreach (var state in new[] { "Selected", "SelectedHovered", "SelectedUnfocused", "SelectedHoveredUnfocused" })
         {
-            grid.Resources[$"DataGridRow{state}BackgroundBrush"] = Selection;
+            grid.Resources[$"DataGridRow{state}BackgroundBrush"] = cellsOnly ? Brushes.Transparent : Selection;
             grid.Resources[$"DataGridRow{state}BackgroundOpacity"] = 1d;
         }
         grid.Resources["DataGridCellFocusVisualPrimaryBrush"] = Outline;

@@ -69,6 +69,12 @@ public partial class MainWindow
                 return;
             }
             if (e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox)) return;
+            if (e.Key == Key.A && e.KeyModifiers == Mod)
+            {
+                e.Handled = true;
+                selection.SelectAll();
+                return;
+            }
             if (Shortcuts["PasteTable"].Matches(e))
             {
                 e.Handled = true;

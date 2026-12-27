@@ -62,6 +62,49 @@ public partial class TableEditingTests
     static readonly RawInputModifiers Modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
     [AvaloniaFact]
+    public async Task SelectAllReplacesThePreviousCellOrRectangleAndCopiesTheDisplayedPage()
+    {
+        using var sheet = new Sheet();
+        var table = sheet.Table;
+        var rows = table.ItemsSource.Cast<MainWindow.AddressRow>().ToArray();
+        var clipboard = sheet.Window.Clipboard!;
+        sheet.Click(2, 2);
+        sheet.Press(PhysicalKey.A, Modifier);
+        sheet.Press(PhysicalKey.C, Modifier);
+        var lines = (await clipboard.TryGetTextAsync())!.Split(Environment.NewLine);
+        Assert.Equal(256, lines.Length);
+        Assert.Equal(rows[2].Cells, lines[2].Split('\t'));
+        Assert.Equal(rows[255].Cells, lines[^1].Split('\t'));
+        Assert.Equal(256, table.SelectedItems.Count);
+
+        var from = sheet.At(2, 2);
+        var to = sheet.At(3, 3);
+        sheet.Window.MouseDown(from, MouseButton.Left);
+        sheet.Window.MouseMove(to);
+        sheet.Window.MouseUp(to, MouseButton.Left);
+        Sheet.Flush();
+        Assert.True(table.IsKeyboardFocusWithin, $"Focus {sheet.Window.FocusManager!.GetFocusedElement()} selected={table.SelectedItems.Count}");
+        Assert.Single(table.SelectedItems.Cast<object>());
+        Assert.Equal(2, rows[2].Highlights.Count(b => b != Avalonia.Media.Brushes.Transparent));
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal($"EV-02\t{Texts.T("Assigned")}{Environment.NewLine}\t{Texts.T("Available")}", await clipboard.TryGetTextAsync());
+        Assert.Equal(Avalonia.Media.Brushes.Transparent, rows[0].Highlights[0]);
+
+        sheet.Press(PhysicalKey.A, Modifier);
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal(lines, (await clipboard.TryGetTextAsync())!.Split(Environment.NewLine));
+        Assert.All(rows, row => Assert.All(row.Highlights, brush => Assert.NotEqual(Avalonia.Media.Brushes.Transparent, brush)));
+
+        table.ItemsSource = new[] { rows[2] };
+        table.Columns[2].DisplayIndex = 1;
+        Sheet.Flush();
+        sheet.Click(2, 2);
+        sheet.Press(PhysicalKey.A, Modifier);
+        sheet.Press(PhysicalKey.C, Modifier);
+        Assert.Equal($"10.0.0.2\tEV-02\t\t{Texts.T("Assigned")}\tGE2\t\t", await clipboard.TryGetTextAsync());
+    }
+
+    [AvaloniaFact]
     public async Task DragCopiesOnlyRectangularCellsWithOptionalHeaders()
     {
         using var sheet = new Sheet();
