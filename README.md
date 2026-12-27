@@ -1,4 +1,4 @@
-# Subnetly 0.19.0
+# Subnetly 0.20.0
 
 [下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
@@ -63,7 +63,7 @@ macOS 上如有直连设备缺少 MAC，点击「复制 ARP 命令」，在终�
 
 拖动框选单元格，靠近表格边缘时自动滚动。也可用 Shift 加单击或方向键扩选。⌘A 全选当前页筛选后的所有行和列。⌘C 复制内容，⌘⇧C 带表头复制。Windows 和 Linux 使用 Ctrl。复制顺序跟随当前筛选结果和固定列顺序。
 
-在 Excel 中复制单元格，回到表格点击视图切换按钮旁的「从表格粘贴」，也可以按 ⌘V / Ctrl+V 或选择「编辑 → 从表格粘贴…」。在独立窗口核对预览，再点「应用」。首行可作为表头。有 IP 列时按当前子网内的 IP 匹配，可跨页。无 IP 列时按选区或起始单元格向下填入当前页可见行。空白格保留原值，网络地址和广播地址自动跳过。可勾选「跳过已占用地址」。整批粘贴可一次撤销。
+在 Excel 中复制单元格，回到表格点击视图切换按钮旁的「从表格粘贴」，也可以按 ⌘V / Ctrl+V 或选择「编辑 → 从表格粘贴…」。预览中，新增或修改的单元格以主题色底纹和半粗体标出，改写已有内容时显示「原值 → 新值」。核对后点击「应用」。首行可作为表头。有 IP 列时按当前子网内的 IP 匹配，可跨页。无 IP 列时按选区或起始单元格向下填入当前页可见行。空白格保留原值，网络地址和广播地址自动跳过。可勾选「跳过已占用地址」。整批粘贴可一次撤销。
 
 选中单元格后直接输入，或按 F2、回车、右键「编辑单元格」进入编辑。回车保存，Esc 取消。撤销和重做地址编辑时保留当前单元格与滚动位置。状态和已配置选项的自定义字段使用下拉框。IP、网络地址和广播地址只读。
 
@@ -147,10 +147,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.19.0/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.20.0/win-x64
 ```
 
-| 目标目录（artifacts/0.19.0/ 下） | 入口 |
+| 目标目录（artifacts/0.20.0/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |

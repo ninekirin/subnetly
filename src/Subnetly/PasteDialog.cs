@@ -136,8 +136,7 @@ public partial class MainWindow
         {
             var before = Display(change.Before);
             var after = Display(change.After);
-            return new PasteRow(plan.Columns.Select(i => before[i] == after[i] || before[i].Length == 0
-                ? after[i] : $"{before[i]} → {after[i]}").ToArray());
+            return new PasteRow(plan.Columns.Select(i => new PasteCell(before[i], after[i])).ToArray());
         }).ToArray();
         var grid = new DataGrid
         {
@@ -151,23 +150,49 @@ public partial class MainWindow
             HorizontalGridLinesBrush = Line,
             ItemsSource = changes
         };
-        StyleSelection(grid);
+        StyleSelection(grid, cellsOnly: true);
+        var sample = new TextBlock { FontSize = Math.Max(15, grid.FontSize), FontFamily = grid.FontFamily, FontWeight = FontWeight.SemiBold };
         for (int i = 0; i < plan.Columns.Length; i++)
         {
-            var column = new DataGridTextColumn
+            var column = new PasteColumn(i)
             {
                 Header = titles[plan.Columns[i]],
                 CanUserSort = false,
                 MinWidth = 90,
-                Binding = new Binding($"Cells[{i}]")
+                Binding = new Binding($"Cells[{i}].Text")
             };
             grid.Columns.Add(column);
-            column.Width = new DataGridLength(Math.Min(600, ContentWidth(grid, column, changes.Take(256).Select(c => c.Cells[i]))));
+            column.Width = new DataGridLength(Math.Min(600, ContentWidth(grid, column, changes.Take(256).Select(c => c.Cells[i].Text), sample)));
         }
         grid.FrozenColumnCount = 1;
-        EnableSizing(grid, (item, col) => ((PasteRow)item).Cells[col.DisplayIndex]);
+        EnableSizing(grid, (item, col) => ((PasteRow)item).Cells[col.DisplayIndex].Text);
         return grid;
     }
 
-    sealed record PasteRow(string[] Cells);
+    sealed record PasteRow(PasteCell[] Cells);
+
+    readonly struct PasteCell
+    {
+        readonly bool changed;
+        public string Text { get; }
+        public IBrush Background => changed ? Selection : Brushes.Transparent;
+        public FontWeight Weight => changed ? FontWeight.SemiBold : FontWeight.Normal;
+
+        public PasteCell(string before, string after)
+        {
+            changed = before != after;
+            Text = changed && before.Length > 0 ? $"{before} → {after}" : after;
+        }
+    }
+
+    sealed class PasteColumn(int index) : DataGridTextColumn
+    {
+        protected override Control GenerateElement(DataGridCell cell, object dataItem)
+        {
+            var text = base.GenerateElement(cell, dataItem);
+            cell.Bind(BackgroundProperty, new Binding($"Cells[{index}].Background"));
+            text.Bind(TextBlock.FontWeightProperty, new Binding($"Cells[{index}].Weight"));
+            return text;
+        }
+    }
 }

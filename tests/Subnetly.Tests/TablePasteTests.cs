@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using static Subnetly.Texts;
@@ -111,6 +112,41 @@ public partial class TableEditingTests
         sheet.Press(PhysicalKey.V, Modifier);
         Assert.Empty(sheet.Window.OwnedWindows);
         Assert.Equal("桩-01", search.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task PastePreviewHighlightsOnlyChangedCellsAfterNormalization()
+    {
+        using var sheet = new Sheet();
+        var existing = Assert.Single(sheet.Db.Entries(sheet.Subnet));
+        sheet.Db.Save(sheet.Subnet, existing with { Mac = "00:11:22:33:44:AA" });
+        sheet.Click(2, 2);
+        await sheet.Window.Clipboard!.SetTextAsync("Type\tIP\tHost\tPort\tMac\n" +
+            "AP\t10.0.0.2\tAP-02\t\t0011.2233.44aa\n" +
+            "\t10.0.0.3\t\tGE3\t");
+        sheet.Press(PhysicalKey.V, Modifier);
+        var dialog = Assert.Single(sheet.Window.OwnedWindows);
+        var grid = Assert.Single(dialog.GetLogicalDescendants().OfType<DataGrid>());
+        grid.SelectedIndex = 0;
+        dialog.UpdateLayout();
+        var rows = grid.ItemsSource.Cast<object>().ToArray();
+        void Check(int row, int column, string value, bool changed)
+        {
+            var text = Assert.IsType<TextBlock>(grid.Columns[column].GetCellContent(rows[row]));
+            var cell = text.FindAncestorOfType<DataGridCell>()!;
+            Assert.Equal(value, text.Text);
+            Assert.Equal(changed ? FontWeight.SemiBold : FontWeight.Normal, text.FontWeight);
+            var brush = Assert.IsAssignableFrom<ISolidColorBrush>(cell.Background);
+            Assert.Equal(changed, brush.Color.A * brush.Opacity > 0);
+        }
+        Check(0, 0, "10.0.0.2", false);
+        Check(0, 1, "AP", true);
+        Check(0, 2, "EV-02 → AP-02", true);
+        Check(0, 3, "GE2", false);
+        Check(0, 4, "00:11:22:33:44:AA", false);
+        Check(1, 1, "", false);
+        Check(1, 3, "GE3", true);
+        dialog.Close();
     }
 
     [AvaloniaFact]
