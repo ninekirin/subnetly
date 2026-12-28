@@ -97,6 +97,13 @@ public partial class MainWindow
         table.UpdateLayout();
     }
 
+    static Button TableCopyButton(DataGrid table, string key, Action copy) => Btn(key, () =>
+    {
+        copy();
+        // DataGrid draws the current cell outline only while it has keyboard focus.
+        table.Focus();
+    });
+
     Control BuildTable(Subnet subnet, ContentControl columnFilters, Action updatePager)
     {
         var fields = vm.Data.Parameters();
@@ -234,15 +241,15 @@ public partial class MainWindow
                     UpdateHistory();
                 });
         }
-        var copyCells = Btn("CopyCells", () => CopySelection(false));
-        var copyHeaders = Btn("CopyHeaders", () => CopySelection(true));
+        var copyCells = TableCopyButton(table, "CopyCells", () => CopySelection(false));
+        var copyHeaders = TableCopyButton(table, "CopyHeaders", () => CopySelection(true));
         ToolTip.SetTip(copyCells, Hint("CopyCells"));
         ToolTip.SetTip(copyHeaders, Hint("CopyHeaders"));
-        var copyIp = Btn("Copy", () =>
+        var copyIp = TableCopyButton(table, "Copy", () =>
         {
             if (selection.SingleCellRow is { } row) Copy(row.Item.IP);
         });
-        var copyDetails = Btn("CopyProperties", () =>
+        var copyDetails = TableCopyButton(table, "CopyProperties", () =>
         {
             if (selection.SingleCellRow is { } row) CopyProperties(subnet, row.Item);
         });

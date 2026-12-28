@@ -1,4 +1,4 @@
-# Subnetly 0.22.0
+# Subnetly 0.22.1
 
 [下载最新稳定版](https://github.com/ninekirin/subnetly/releases/latest)   [源代码](https://github.com/ninekirin/subnetly)
 
@@ -55,7 +55,7 @@ macOS 上如有直连设备缺少 MAC，点击「复制 ARP 命令」，在终�
 
 子网备注与 CIDR 在标题下方共用文字基线。宽屏下可用范围、网关、VLAN、网络地址和广播地址同排显示。空间不足时点击「展开详情」查看网络地址和广播地址。底栏左侧显示利用率和空闲地址数，右侧显示分页，分页显隐时单行高度保持 34 点，空间不足时分页自动换行。右上角的「…」菜单用于编辑或删除子网。表格中点击「筛选列」打开列筛选，再次点击收起并清空条件。选中有记录的地址后，表格下方的「释放所选」按钮会显示可释放的地址数量并启用。
 
-表格底部的「复制单元格」和「带表头复制」可复制单个单元格或整个选区。仅选中一个单元格时，还可点击「复制 IP」或「复制 IP 详情」复制该行的信息。
+表格底部的「复制单元格」和「带表头复制」可复制单个单元格或整个选区。仅选中一个单元格时，还可点击「复制 IP」或「复制 IP 详情」复制该行的信息。点击任一复制按钮后，表格保留当前选区，可直接用方向键移动或按住 Shift 扩选。
 
 在表格行或矩阵格上右键选择「复制 IP 详情」，按「键：值」逐行复制非空字段，字段之间不留空行。顺序为 IP、MAC、主机名、状态、交换机端口、描述和自定义字段。右键菜单读取已保存的数据，编辑窗格中的「复制 IP 详情」包含当前未保存的输入。复制不会修改文件。「复制 IP」仅复制地址。
 
@@ -149,10 +149,10 @@ IP Address,Hostname,MAC Address,Status,Description
 在 Windows PowerShell 中也可直接运行以下命令。
 
 ```powershell
-dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.22.0/win-x64
+dotnet publish src/Subnetly -c Release -r win-x64 --self-contained true -o artifacts/0.22.1/win-x64
 ```
 
-| 目标目录（artifacts/0.22.0/ 下） | 入口 |
+| 目标目录（artifacts/0.22.1/ 下） | 入口 |
 | --- | --- |
 | osx-arm64、osx-x64 | Subnetly.app |
 | win-arm64、win-x64 | Subnetly.exe |

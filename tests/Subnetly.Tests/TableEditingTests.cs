@@ -82,10 +82,16 @@ public partial class TableEditingTests
         }
         async Task<string?> Copy(Button button)
         {
+            var table = sheet.Table;
+            var selected = table.SelectedItem;
+            var column = table.CurrentColumn;
             var point = button.TranslatePoint(new(10, 10), window)!.Value;
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             Sheet.Flush();
+            Assert.Same(selected, table.SelectedItem);
+            Assert.Same(column, table.CurrentColumn);
+            Assert.True(table.IsKeyboardFocusWithin, $"Focus after {button.Content}: {window.FocusManager!.GetFocusedElement()}");
             return await clipboard.TryGetTextAsync();
         }
 
@@ -97,6 +103,11 @@ public partial class TableEditingTests
         Assert.Equal("10.0.0.2", await Copy(ip));
         var row = Assert.Single(sheet.Db.Entries(sheet.Subnet));
         Assert.Equal(AddressProperties.ClipboardText(row, Texts.T("Assigned"), sheet.Db.Parameters()), await Copy(details));
+        sheet.Press(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Check(true, false);
+        Assert.Equal($"EV-02\t{Texts.T("Assigned")}", await Copy(cells));
+        sheet.Press(PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+        Check(true, true);
 
         var start = sheet.At(2, 2);
         var end = sheet.At(2, 3);
