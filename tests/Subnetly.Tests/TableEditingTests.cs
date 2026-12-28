@@ -103,6 +103,110 @@ public partial class TableEditingTests
     }
 
     [AvaloniaFact]
+    public void BackspaceClearsOnlyDraggedCellsAndUndoesAndRedoesAsOneEdit()
+    {
+        using var sheet = new Sheet((db, subnet) =>
+        {
+            db.Save(subnet, new Entry(subnet.Net.Start + 4, State.DHCP, "AP", "02:00:00:00:00:04",
+                "Keep", "GE4", Entry.Pack(new() { ["Type"] = "AP" })));
+            db.Save(subnet, new Entry(subnet.Net.Start + 5, State.Assigned, "Outside"));
+        });
+        var before = sheet.Db.Entries(sheet.Subnet).ToArray();
+        sheet.Drag(4, 2, 0, 0);
+        sheet.Press(PhysicalKey.Backspace);
+        Entry[] after = [before[0] with { Host = "" }, before[1] with { Mac = "", Host = "" }, before[2]];
+        Assert.Equal(after, sheet.Db.Entries(sheet.Subnet));
+        sheet.Press(PhysicalKey.Backspace);
+        sheet.Press(PhysicalKey.Z, Modifier);
+        Assert.Equal(before, sheet.Db.Entries(sheet.Subnet));
+        Assert.False(sheet.Db.CanUndo);
+        sheet.Press(PhysicalKey.Z, Modifier | RawInputModifiers.Shift);
+        Assert.Equal(after, sheet.Db.Entries(sheet.Subnet));
+    }
+
+    [AvaloniaFact]
+    public void BackspaceClearsStatusAndCustomFieldsOnlyOnVisibleRows()
+    {
+        using var sheet = new Sheet((db, subnet) =>
+        {
+            db.Save(subnet, new Entry(subnet.Net.Start + 3, State.Assigned, "Hidden", Port: "GE3"));
+            db.Save(subnet, new Entry(subnet.Net.Start + 4, State.Reserved, "EV-04", Description: "Test",
+                Extra: Entry.Pack(new() { ["Type"] = "EV" })));
+        });
+        sheet.Window.Width = 1600;
+        sheet.Window.UpdateLayout();
+        sheet.Window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, Texts.T("Column")))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        sheet.Window.UpdateLayout();
+        sheet.Window.GetVisualDescendants().OfType<TextBox>().Single(b => b.Watermark == Texts.T("Column")).Text = "EV";
+        Sheet.Flush();
+        sheet.Window.UpdateLayout();
+        sheet.Drag(2, 3, 4, 6);
+        sheet.Press(PhysicalKey.Backspace);
+        Assert.Equal(new Entry[] {
+            new(sheet.Subnet.Net.Start + 2, Host: "EV-02"),
+            new(sheet.Subnet.Net.Start + 3, State.Assigned, "Hidden", Port: "GE3"),
+            new(sheet.Subnet.Net.Start + 4, Host: "EV-04")
+        }, sheet.Db.Entries(sheet.Subnet));
+    }
+
+    [AvaloniaFact]
+    public void BackspaceOnCompactRowsRemovesEmptyRecordsWithoutClearingTheNextRow()
+    {
+        using var sheet = new Sheet((db, subnet) =>
+        {
+            db.Save(subnet, new Entry(subnet.Net.Start + 8, State.Assigned, "EV-08"));
+            db.Save(subnet, new Entry(subnet.Net.Start + 12, State.Assigned, "Keep"));
+        });
+        sheet.Window.GetVisualDescendants().OfType<CheckBox>()
+            .Single(b => Equals(b.Content, Texts.T("HideAvailable"))).IsChecked = true;
+        Sheet.Flush();
+        sheet.Window.UpdateLayout();
+        sheet.Drag(2, 2, 8, 4);
+        sheet.Press(PhysicalKey.Backspace);
+        sheet.Press(PhysicalKey.Backspace);
+        Assert.Equal("Keep", Assert.Single(sheet.Db.Entries(sheet.Subnet)).Host);
+        Assert.Equal("Keep", Assert.Single(sheet.Table.ItemsSource.Cast<MainWindow.AddressRow>()).Item.Host);
+        sheet.Press(PhysicalKey.Z, Modifier);
+        Assert.Equal(3, sheet.Db.Entries(sheet.Subnet).Count());
+    }
+
+    [AvaloniaFact]
+    public void BackspaceKeepsInspectorDraftsInUnselectedFields()
+    {
+        using var sheet = new Sheet();
+        sheet.Click(2, 2);
+        sheet.Click(2, 2);
+        sheet.Window.UpdateLayout();
+        TextBox Field(string text) => sheet.Window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Text == text);
+        Field("GE2").Text = "draft";
+        sheet.Drag(2, 2, 4, 2);
+        sheet.Press(PhysicalKey.Backspace);
+        sheet.Window.UpdateLayout();
+        Assert.Equal(new Entry(sheet.Subnet.Net.Start + 2, State.Assigned, Port: "GE2"), Assert.Single(sheet.Db.Entries(sheet.Subnet)));
+        Assert.Equal("draft", Field("draft").Text);
+        Assert.DoesNotContain(sheet.Window.GetVisualDescendants().OfType<TextBox>(), t => t.Text == "EV-02");
+    }
+
+    [AvaloniaFact]
+    public void BackspaceIgnoresIpOnlyRangesAndLetsTextEditorsHandleDeletion()
+    {
+        using var sheet = new Sheet();
+        sheet.Drag(1, 0, 3, 0);
+        sheet.Press(PhysicalKey.Backspace);
+        Assert.False(sheet.Db.CanUndo);
+        sheet.Click(2, 2);
+        sheet.Press(PhysicalKey.F2);
+        var editor = Assert.Single(sheet.Table.GetVisualDescendants().OfType<TextBox>());
+        editor.SelectionStart = editor.SelectionEnd = editor.CaretIndex = 5;
+        sheet.Press(PhysicalKey.Backspace);
+        Assert.Equal("EV-0", editor.Text);
+        Assert.Equal("EV-02", Assert.Single(sheet.Db.Entries(sheet.Subnet)).Host);
+        Assert.False(sheet.Db.CanUndo);
+        sheet.Press(PhysicalKey.Escape);
+    }
+
+    [AvaloniaFact]
     public async Task TableActionsCopyTheCellOrItsAddressAndDisableIpForRanges()
     {
         using var sheet = new Sheet();

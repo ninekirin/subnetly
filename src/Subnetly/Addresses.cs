@@ -310,6 +310,19 @@ public partial class MainWindow
     double inspectorWidth = 300;
     double EditorLimit() => Math.Max(255, Math.Min(Bounds.Width * .55, Bounds.Width - 560));
 
+    void RefreshInspector(Subnet subnet, Entry updated, int[]? clearedColumns)
+    {
+        // A cell clear must not discard drafts in other fields or commit them to disk.
+        var draft = clearedColumns != null && DraftChanged ? editorFields.ToArray() : [];
+        Inspect(subnet, updated, false);
+        for (int i = 1; i < draft.Length; i++)
+        {
+            if (clearedColumns!.Contains(i)) continue;
+            if (draft[i] is TextBox text && editorFields[i] is TextBox input) input.Text = text.Text;
+            if (draft[i] is ComboBox choice && editorFields[i] is ComboBox target) target.SelectedItem = choice.SelectedItem;
+        }
+    }
+
     void Inspect(Subnet s, Entry e, bool focus)
     {
         editorFields.Clear();

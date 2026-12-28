@@ -58,7 +58,7 @@ public partial class MainWindow
         window.KeyDown += (_, e) => { if (e.Key == Key.Escape) window.Close(); };
     }
 
-    void AttachTableKeys(DataGrid table, Action<DataGridColumn, AddressRow> editCell, TableSelection selection, Action<bool> copy)
+    void AttachTableKeys(DataGrid table, Action<DataGridColumn, AddressRow> editCell, TableSelection selection, Action<bool> copy, Action clear)
     {
         table.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -69,6 +69,12 @@ public partial class MainWindow
                 return;
             }
             if (e.Source is Visual v && v.GetSelfAndVisualAncestors().Any(a => a is TextBox or ComboBox)) return;
+            if (e.Key == Key.Back && e.KeyModifiers == KeyModifiers.None)
+            {
+                e.Handled = true;
+                clear();
+                return;
+            }
             if (e.Key == Key.A && e.KeyModifiers == Mod)
             {
                 e.Handled = true;

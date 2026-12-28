@@ -225,21 +225,40 @@ public partial class MainWindow
         Filter();
         bool CanRelease(AddressRow row) => subnet.Net.Contains(row.Item.Address) && row.Item != new Entry(row.Item.Address);
         IEnumerable<AddressRow> ReleasableRows() => selection.SelectedRows.Where(CanRelease);
+        void RefreshBatch(Entry[] changes, int[]? clearedColumns = null)
+        {
+            checkingDevices?.Cancel();
+            foreach (var entry in changes)
+                if (entry.Status == State.Available) signals.Remove(entry.Address);
+            if (inspector.Content != null && changes.FirstOrDefault(e => e.Address == editingAddress) is { } updated)
+                RefreshInspector(subnet, updated, clearedColumns);
+            refreshTable?.Invoke();
+            UpdateCheckButton();
+            UpdateHistory();
+        }
         void Release()
         {
             var selected = ReleasableRows().Select(r => new Entry(r.Item.Address)).ToArray();
             if (selected.Length == 0) return;
             Form("Batch", Stack(Label(T("BatchAsk")), Label($"{subnet.Net}    {selected.Length}", 16, true)),
-                () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release", refresh: () =>
-                {
-                    checkingDevices?.Cancel();
-                    foreach (var entry in selected) signals.Remove(entry.Address);
-                    if (inspector.Content != null && selected.Any(e => e.Address == editingAddress))
-                        Inspect(subnet, new Entry(editingAddress), false);
-                    refreshTable?.Invoke();
-                    UpdateCheckButton();
-                    UpdateHistory();
-                });
+                () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release", refresh: () => RefreshBatch(selected));
+        }
+        void ClearSelection()
+        {
+            if (!selection.HasRange && selection.SingleCellRow == null) return;
+            var (targets, columns) = selection.Range(false);
+            try
+            {
+                var changes = (from row in targets
+                               where CanRelease(row)
+                               let updated = AddressProperties.ClearCells(row.Item, columns, fields)
+                               where updated != row.Item
+                               select updated).ToArray();
+                if (changes.Length == 0) return;
+                vm.Data.Change(() => vm.Data.Import(subnet, changes));
+                RefreshBatch(changes, columns);
+            }
+            catch (Exception ex) { Error(this, ex); }
         }
         var copyCells = TableCopyButton(table, "CopyCells", () => CopySelection(false));
         var copyHeaders = TableCopyButton(table, "CopyHeaders", () => CopySelection(true));
@@ -279,7 +298,7 @@ public partial class MainWindow
         {
             if (selection.CopyText(headers) is { } text) Copy(text);
         }
-        AttachTableKeys(table, editCell, selection, CopySelection);
+        AttachTableKeys(table, editCell, selection, CopySelection, ClearSelection);
         object? doubleTap = null;
         DataGridColumn? contextColumn = null;
         table.AddHandler(PointerPressedEvent, (_, e) =>

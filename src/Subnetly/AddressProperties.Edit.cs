@@ -4,6 +4,23 @@ namespace Subnetly;
 
 internal static partial class AddressProperties
 {
+    internal static Entry ClearCells(Entry entry, int[] columns, IReadOnlyList<Parameter> fields)
+    {
+        Dictionary<string, string>? extras = null;
+        foreach (int column in columns)
+        {
+            if (column == 0) continue;
+            if (column >= Columns.Length)
+            {
+                extras ??= entry.Values();
+                extras.Remove(fields[column - Columns.Length].Name);
+            }
+            else
+                entry = column == 3 ? entry with { Status = State.Available } : Edit(entry, column, "", fields);
+        }
+        return extras == null ? entry : entry with { Extra = Entry.Pack(extras) };
+    }
+
     internal static Entry Edit(Entry original, int column, string value, IReadOnlyList<Parameter> fields)
     {
         value = value.Trim();
