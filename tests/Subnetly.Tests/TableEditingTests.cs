@@ -62,6 +62,70 @@ public partial class TableEditingTests
     static readonly RawInputModifiers Modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
     [AvaloniaFact]
+    public async Task TableActionsCopyTheCellOrItsAddressAndDisableIpForRanges()
+    {
+        using var sheet = new Sheet();
+        var window = sheet.Window;
+        var clipboard = window.Clipboard!;
+        var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToArray();
+        Button Find(string key) => buttons.Single(b => Equals(b.Content, Texts.T(key)));
+        var cells = Find("CopyCells");
+        var headers = Find("CopyHeaders");
+        var ip = Find("Copy");
+        var details = Find("CopyProperties");
+        void Check(bool any, bool single)
+        {
+            Assert.Equal(any, cells.IsEnabled);
+            Assert.Equal(any, headers.IsEnabled);
+            Assert.Equal(single, ip.IsEnabled);
+            Assert.Equal(single, details.IsEnabled);
+        }
+        async Task<string?> Copy(Button button)
+        {
+            var point = button.TranslatePoint(new(10, 10), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Sheet.Flush();
+            return await clipboard.TryGetTextAsync();
+        }
+
+        Check(false, false);
+        sheet.Click(2, 2);
+        Check(true, true);
+        Assert.Equal("EV-02", await Copy(cells));
+        Assert.Equal(Texts.T("Host") + Environment.NewLine + "EV-02", await Copy(headers));
+        Assert.Equal("10.0.0.2", await Copy(ip));
+        var row = Assert.Single(sheet.Db.Entries(sheet.Subnet));
+        Assert.Equal(AddressProperties.ClipboardText(row, Texts.T("Assigned"), sheet.Db.Parameters()), await Copy(details));
+
+        var start = sheet.At(2, 2);
+        var end = sheet.At(2, 3);
+        window.MouseDown(start, MouseButton.Left);
+        window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        window.MouseUp(end, MouseButton.Left);
+        Sheet.Flush();
+        Check(true, false);
+        Assert.Equal($"EV-02\t{Texts.T("Assigned")}", await Copy(cells));
+        sheet.Click(3, 2);
+        Check(true, true);
+        sheet.Press(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        Check(true, false);
+        Assert.Equal($"{Texts.T("Host")}{Environment.NewLine}EV-02{Environment.NewLine}", await Copy(headers));
+        sheet.Click(3, 0);
+        Check(true, true);
+        Assert.Equal("10.0.0.3", await Copy(ip));
+        sheet.Click(2, 2);
+        sheet.Press(PhysicalKey.A, Modifier);
+        Check(true, false);
+        Assert.Equal(256, (await Copy(cells))!.Split(Environment.NewLine).Length);
+        sheet.Click(3, 2);
+        Check(true, true);
+        sheet.Table.SelectedItems.Clear();
+        Check(false, false);
+        Assert.False(sheet.Db.CanUndo);
+    }
+
+    [AvaloniaFact]
     public async Task DragPastRightEdgeScrollsAcrossFrozenGridUntilRelease()
     {
         using var sheet = new Sheet();

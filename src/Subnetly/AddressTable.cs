@@ -234,12 +234,33 @@ public partial class MainWindow
                     UpdateHistory();
                 });
         }
+        var copyCells = Btn("CopyCells", () => CopySelection(false));
+        var copyHeaders = Btn("CopyHeaders", () => CopySelection(true));
+        ToolTip.SetTip(copyCells, Hint("CopyCells"));
+        ToolTip.SetTip(copyHeaders, Hint("CopyHeaders"));
+        var copyIp = Btn("Copy", () =>
+        {
+            if (selection.SingleCellRow is { } row) Copy(row.Item.IP);
+        });
+        var copyDetails = Btn("CopyProperties", () =>
+        {
+            if (selection.SingleCellRow is { } row) CopyProperties(subnet, row.Item);
+        });
         var batch = Btn("Batch", Release);
         ToolTip.SetTip(batch, T("Multi"));
+        void UpdateCopyButtons()
+        {
+            var single = selection.SingleCellRow != null;
+            copyIp.IsEnabled = copyDetails.IsEnabled = single;
+            copyCells.IsEnabled = copyHeaders.IsEnabled = single || selection.HasRange;
+        }
+        selection.RangeChanged += UpdateCopyButtons;
+        table.CurrentCellChanged += (_, _) => UpdateCopyButtons();
         void UpdateSelection()
         {
+            UpdateCopyButtons();
             var count = Selected().Length;
-            batch.IsVisible = batch.IsEnabled = count > 0;
+            batch.IsEnabled = count > 0;
             batch.Content = $"{T("Batch")} ({count})";
         }
         table.SelectionChanged += (_, _) => { UpdateSelection(); if (table.SelectedItems.Count != 1) inspector.Content = null; };
@@ -338,8 +359,14 @@ public partial class MainWindow
         };
         columnFilters.Content = Flow(column, query);
         var panel = new DockPanel { Margin = new Thickness(18, 0, 18, 0) };
-        batch.Margin = new Thickness(0, 8, 0, 0);
-        Attach(panel, batch, Dock.Bottom);
+        var actions = new WrapPanel
+        {
+            Margin = new Thickness(0, 8, 0, 0),
+            ItemSpacing = 8,
+            LineSpacing = 6,
+            Children = { copyCells, copyHeaders, copyIp, copyDetails, batch }
+        };
+        Attach(panel, actions, Dock.Bottom);
         Attach(panel, error, Dock.Bottom);
         panel.Children.Add(table);
         return panel;

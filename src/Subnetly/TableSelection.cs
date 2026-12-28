@@ -30,6 +30,18 @@ public partial class MainWindow
         public bool CommitCell() => table.CommitEdit();
         public bool IsPressed => dragPointer != null;
         public bool HasRange => marked.Length > 0;
+        public event Action? RangeChanged;
+
+        // A rectangle can span several cells even when DataGrid selects just one row.
+        public AddressRow? SingleCellRow
+        {
+            get
+            {
+                if (HasRange) return marked.Length == 1 && columns.Length == 1 ? marked[0] : null;
+                if (table.SelectedItems.Count != 1) return null;
+                return anchor?.Row ?? (table.CurrentColumn is AddressColumn ? table.SelectedItem as AddressRow : null);
+            }
+        }
 
         AddressRow[] Rows => table.ItemsSource.Cast<AddressRow>().ToArray();
         AddressColumn[] Columns => table.Columns.Cast<AddressColumn>().OrderBy(c => c.DisplayIndex).ToArray();
@@ -81,6 +93,7 @@ public partial class MainWindow
             columns = [];
             anchor = end = null;
             EndDrag();
+            RangeChanged?.Invoke();
         }
 
         void EndDrag()
@@ -112,6 +125,7 @@ public partial class MainWindow
                 if (marked.Contains(row) && columns.Contains(column)) return;
                 Reset();
                 anchor = target;
+                RangeChanged?.Invoke();
                 return;
             }
             if (!e.GetCurrentPoint(table).Properties.IsLeftButtonPressed) return;
@@ -124,6 +138,7 @@ public partial class MainWindow
             Reset();
             if (e.KeyModifiers.HasFlag(Mod)) return;
             anchor = target;
+            RangeChanged?.Invoke();
             viewport = source.FindAncestorOfType<DataGridRowsPresenter>();
             if (viewport == null) return;
             start = e.GetPosition(viewport);
@@ -186,6 +201,7 @@ public partial class MainWindow
             foreach (var row in changed) row.Highlight(indexes);
             marked = next;
             columns = nextColumns;
+            RangeChanged?.Invoke();
         }
 
         public void Navigate(KeyEventArgs e)
@@ -210,14 +226,12 @@ public partial class MainWindow
 
         public (AddressRow[] Rows, int[] Columns) Range(bool extend)
         {
-            var rows = Rows;
-            var cols = Columns;
             if (marked.Length > 0)
                 return (marked, columns.Select(c => c.Index).ToArray());
             var row = anchor?.Row ?? table.SelectedItem as AddressRow;
             var col = anchor?.Column ?? table.CurrentColumn as AddressColumn;
             if (extend)
-                return (rows.SkipWhile(r => r != row).ToArray(), cols.Skip(col?.DisplayIndex ?? 0).Select(c => c.Index).ToArray());
+                return (Rows.SkipWhile(r => r != row).ToArray(), Columns.Skip(col?.DisplayIndex ?? 0).Select(c => c.Index).ToArray());
             return row == null || col == null ? ([], []) : ([row], [col.Index]);
         }
 
