@@ -4,6 +4,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
 
@@ -18,13 +20,14 @@ public partial class TableEditingTests
         internal Window Window { get; }
         internal Subnet Subnet { get; }
         internal DataGrid Table => Window.GetVisualDescendants().OfType<DataGrid>().Single();
-        internal Sheet()
+        internal Sheet(Action<Store, Subnet>? seed = null)
         {
             Db = new Store(Path.Combine(dir.FullName, "table.subnetly"), true);
             Db.Save(new Subnet(0, "A", "Test", new("10.0.0.0/24")));
             Subnet = Db.Subnets().Single();
             Db.Define(new("Type", ["EV", "AP"]));
             Db.Save(Subnet, new Entry(Subnet.Net.Start + 2, State.Assigned, "EV-02", Port: "GE2"));
+            seed?.Invoke(Db, Subnet);
             Window = new MainWindow(new Workspace(Db));
             Window.Show();
             Window.UpdateLayout();
@@ -41,6 +44,15 @@ public partial class TableEditingTests
             var p = At(row, column);
             Window.MouseDown(p, MouseButton.Left);
             Window.MouseUp(p, MouseButton.Left);
+            Flush();
+        }
+        internal void Drag(int fromRow, int fromColumn, int toRow, int toColumn)
+        {
+            var start = At(fromRow, fromColumn);
+            var end = At(toRow, toColumn);
+            Window.MouseDown(start, MouseButton.Left);
+            Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            Window.MouseUp(end, MouseButton.Left);
             Flush();
         }
         internal static void Flush() => Dispatcher.UIThread.RunJobs();
@@ -60,6 +72,35 @@ public partial class TableEditingTests
     }
 
     static readonly RawInputModifiers Modifier = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    [AvaloniaFact]
+    public void ReleaseCountsEachSavedIpInTheRectangleOnceAndUndoesTheWholeBatch()
+    {
+        using var sheet = new Sheet((db, subnet) =>
+        {
+            db.Save(subnet, new Entry(subnet.Net.Start + 4, State.Reserved));
+            db.Save(subnet, new Entry(subnet.Net.Start + 6, Description: "Outside"));
+        });
+        var before = sheet.Db.Entries(sheet.Subnet).ToArray();
+        sheet.Drag(2, 1, 5, 3);
+        var release = sheet.Window.GetVisualDescendants().OfType<Button>()
+            .Single(b => Equals(b.Content, Texts.T("Batch") + " (2)"));
+        Assert.True(release.IsEnabled);
+        sheet.Press(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        sheet.Press(PhysicalKey.ArrowUp, RawInputModifiers.Shift);
+        Assert.Equal(Texts.T("Batch") + " (1)", release.Content);
+        sheet.Press(PhysicalKey.ArrowDown, RawInputModifiers.Shift);
+        Assert.Equal(Texts.T("Batch") + " (2)", release.Content);
+        release.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var confirm = sheet.Window.OwnedWindows.Single();
+        Assert.Equal(before, sheet.Db.Entries(sheet.Subnet));
+        confirm.GetLogicalDescendants().OfType<Button>().Single(b => Equals(b.Content, Texts.T("Release")))
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Outside", Assert.Single(sheet.Db.Entries(sheet.Subnet)).Description);
+        Assert.False(release.IsEnabled);
+        sheet.Press(PhysicalKey.Z, Modifier);
+        Assert.Equal(before, sheet.Db.Entries(sheet.Subnet));
+    }
 
     [AvaloniaFact]
     public async Task TableActionsCopyTheCellOrItsAddressAndDisableIpForRanges()

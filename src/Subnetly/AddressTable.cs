@@ -224,10 +224,10 @@ public partial class MainWindow
         query.TextChanged += (_, _) => Filter();
         Filter();
         bool CanRelease(AddressRow row) => subnet.Net.Contains(row.Item.Address) && row.Item != new Entry(row.Item.Address);
-        Entry[] Selected() => table.SelectedItems.OfType<AddressRow>().Where(CanRelease).Select(r => new Entry(r.Item.Address)).ToArray();
+        IEnumerable<AddressRow> ReleasableRows() => selection.SelectedRows.Where(CanRelease);
         void Release()
         {
-            var selected = Selected();
+            var selected = ReleasableRows().Select(r => new Entry(r.Item.Address)).ToArray();
             if (selected.Length == 0) return;
             Form("Batch", Stack(Label(T("BatchAsk")), Label($"{subnet.Net}    {selected.Length}", 16, true)),
                 () => vm.Data.Change(() => vm.Data.Import(subnet, selected)), "Release", refresh: () =>
@@ -261,12 +261,12 @@ public partial class MainWindow
             copyIp.IsEnabled = copyDetails.IsEnabled = single;
             copyCells.IsEnabled = copyHeaders.IsEnabled = single || selection.HasRange;
         }
-        selection.RangeChanged += UpdateCopyButtons;
+        selection.RangeChanged += UpdateSelection;
         table.CurrentCellChanged += (_, _) => UpdateCopyButtons();
         void UpdateSelection()
         {
             UpdateCopyButtons();
-            var count = Selected().Length;
+            var count = ReleasableRows().Count();
             batch.IsEnabled = count > 0;
             batch.Content = $"{T("Batch")} ({count})";
         }

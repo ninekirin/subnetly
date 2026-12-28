@@ -112,7 +112,7 @@ Drag|Drag to reorder|拖动调整顺序|拖曳調整順序|拖曳調整順序
 Column|Filter column|筛选列|篩選欄|篩選欄
 Batch|Release selected|释放所选|釋放所選|釋放所選
 BatchAsk|Clear all saved fields for these addresses?|清除所选地址的全部记录？|清除所選位址的所有記錄？|清除所選位址的所有紀錄？
-Multi|Shift or Ctrl/⌘ to select multiple rows|按 Shift 或 Ctrl/⌘ 多选|按 Shift 或 Ctrl/⌘ 多選|按 Shift 或 Ctrl/⌘ 多選
+Multi|Drag or use Shift or Ctrl/⌘ to select multiple rows|拖动框选或按 Shift、Ctrl/⌘ 多选|拖曳框選或按 Shift、Ctrl/⌘ 多選|拖曳框選或按 Shift、Ctrl/⌘ 多選
 HideAvailable|Hide available addresses|隐藏空闲地址|隱藏空閒位址|隱藏可用位址
 Arrange|Arrange groups and subnets|调整分组和子网顺序|調整群組及子網次序|調整群組與子網路順序
 ArrangeHint|Drag rows to reorder, then save.|拖动条目调整顺序，再保存。|拖曳項目調整次序，再儲存。|拖曳項目調整順序，再儲存。

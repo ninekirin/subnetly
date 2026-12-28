@@ -10,7 +10,6 @@ namespace Subnetly;
 
 public partial class MainWindow
 {
-    // Paint and copy the same cells. DataGrid still tracks whole rows for batch release.
     sealed class TableSelection
     {
         readonly DataGrid table;
@@ -30,6 +29,7 @@ public partial class MainWindow
         public bool CommitCell() => table.CommitEdit();
         public bool IsPressed => dragPointer != null;
         public bool HasRange => marked.Length > 0;
+        public IEnumerable<AddressRow> SelectedRows => HasRange ? marked : table.SelectedItems.Cast<AddressRow>();
         public event Action? RangeChanged;
 
         // A rectangle can span several cells even when DataGrid selects just one row.
